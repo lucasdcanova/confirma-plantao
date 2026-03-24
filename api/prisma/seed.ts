@@ -167,6 +167,7 @@ async function main() {
           specialty: 'Medicina Intensiva',
           requiredCount: 2,
           valuePerShift: 120000, // R$ 1.200,00 in cents (stored as Decimal)
+          source: 'BASE',
         },
       }),
     )
@@ -182,6 +183,7 @@ async function main() {
           specialty: 'Medicina Intensiva',
           requiredCount: 2,
           valuePerShift: 150000,
+          source: 'BASE',
         },
       }),
     )
