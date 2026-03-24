@@ -1,5 +1,12 @@
 import { create } from 'zustand'
-import type { Schedule, ScheduleCoverageMode, ScheduleStatus } from '@agendaplantao/shared'
+import type {
+  Schedule,
+  ScheduleCoverageMode,
+  ScheduleStatus,
+  Shift,
+  ShiftConfirmation,
+  ShiftSource,
+} from '@agendaplantao/shared'
 
 export interface ScheduleExtraShift {
   id: string
@@ -190,17 +197,100 @@ function normalizeExtraShift(extraShift: Partial<ScheduleExtraShift>, fallbackLo
   } satisfies ScheduleExtraShift
 }
 
+function normalizeShiftConfirmation(confirmation: Partial<ShiftConfirmation>) {
+  return {
+    id: confirmation.id ?? `confirmation-${Date.now().toString(36)}`,
+    shiftId: confirmation.shiftId ?? '',
+    userId: confirmation.userId ?? '',
+    status: confirmation.status ?? 'PENDING',
+    confirmedAt: confirmation.confirmedAt ?? undefined,
+    cancelledAt: confirmation.cancelledAt ?? undefined,
+    notes: confirmation.notes?.trim() || undefined,
+    createdAt: confirmation.createdAt ?? todayDate(),
+    user: confirmation.user
+      ? {
+          id: confirmation.user.id ?? confirmation.userId ?? '',
+          name: confirmation.user.name ?? 'Profissional não informado',
+          email: confirmation.user.email ?? undefined,
+          crm: confirmation.user.crm ?? undefined,
+          role: confirmation.user.role ?? undefined,
+          avatarUrl: confirmation.user.avatarUrl ?? undefined,
+          specialty: confirmation.user.specialty ?? undefined,
+        }
+      : undefined,
+    shift: confirmation.shift,
+  } satisfies ShiftConfirmation
+}
+
+function normalizeShift(
+  shift: Partial<Shift>,
+  fallbackLocationId: string,
+  fallbackScheduleId: string,
+): Shift {
+  const confirmations = (shift.confirmations ?? []).map((confirmation) =>
+    normalizeShiftConfirmation(confirmation),
+  )
+  const confirmedCount =
+    typeof shift.confirmedCount === 'number'
+      ? shift.confirmedCount
+      : confirmations.filter((confirmation) => confirmation.status === 'ACCEPTED').length
+
+  return {
+    id: shift.id ?? `shift-${Date.now().toString(36)}`,
+    scheduleId: shift.scheduleId ?? fallbackScheduleId,
+    locationId: shift.locationId ?? fallbackLocationId,
+    date: normalizeDate(shift.date) ?? todayDate(),
+    startTime: shift.startTime ?? '07:00',
+    endTime: shift.endTime ?? '19:00',
+    specialty: shift.specialty?.trim() || undefined,
+    requiredCount: Number.isFinite(shift.requiredCount) ? Math.max(1, Number(shift.requiredCount)) : 1,
+    valuePerShift: Number.isFinite(shift.valuePerShift) ? Math.max(0, Number(shift.valuePerShift)) : 0,
+    source: (shift.source as ShiftSource | undefined) ?? 'EXTRA',
+    notes: shift.notes?.trim() || undefined,
+    createdAt: shift.createdAt ?? todayDate(),
+    confirmations,
+    confirmedCount,
+    location: shift.location
+      ? {
+          id: shift.location.id,
+          name: shift.location.name,
+        }
+      : undefined,
+  }
+}
+
 function normalizeSchedule(schedule: Partial<ManagerSchedule>) {
   const locationId = schedule.locationId ?? 'loc-unknown'
   const coverageMode = normalizeCoverageMode(schedule.coverageMode)
+  const scheduleId = schedule.id ?? `schedule-${Date.now().toString(36)}`
 
-  const extraShifts = (schedule.extraShifts ?? []).map((extraShift) =>
-    normalizeExtraShift(extraShift, locationId),
+  const shifts = (schedule.shifts ?? []).map((shift) =>
+    normalizeShift(shift, locationId, scheduleId),
   )
+
+  const extraShifts =
+    schedule.extraShifts && schedule.extraShifts.length > 0
+      ? schedule.extraShifts.map((extraShift) => normalizeExtraShift(extraShift, locationId))
+      : shifts
+          .filter((shift) => shift.source === 'EXTRA')
+          .map((shift) =>
+            normalizeExtraShift(
+              {
+                id: shift.id,
+                date: shift.date,
+                startTime: shift.startTime,
+                endTime: shift.endTime,
+                requiredCount: shift.requiredCount,
+                notes: shift.notes,
+                locationId: shift.locationId,
+              },
+              locationId,
+            ),
+          )
 
   return {
     ...(schedule as Schedule),
-    id: schedule.id ?? `schedule-${Date.now().toString(36)}`,
+    id: scheduleId,
     organizationId: schedule.organizationId ?? LOCAL_ORGANIZATION_ID,
     locationId,
     title: schedule.title ?? 'Escala sem título',
@@ -217,7 +307,7 @@ function normalizeSchedule(schedule: Partial<ManagerSchedule>) {
     updatedAt: normalizeDate(schedule.updatedAt) ?? todayDate(),
     status: schedule.status ?? 'DRAFT',
     location: buildLocation(locationId, schedule.location?.name),
-    shifts: schedule.shifts ?? [],
+    shifts,
     extraShifts,
     requireSwapApproval: schedule.requireSwapApproval ?? true,
     shiftValue: normalizeShiftValue(schedule.shiftValue, locationId),

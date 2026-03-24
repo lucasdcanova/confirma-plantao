@@ -182,9 +182,18 @@ export default function SchedulesPage() {
                         </span>
                       </div>
 
-                      <div className="mt-4">
+                      <div className="mt-4 flex flex-wrap gap-2">
                         <Button asChild variant="outline" size="sm">
                           <Link href={`/schedules/${schedule.id}`}>Abrir escala</Link>
+                        </Button>
+                        <Button
+                          asChild
+                          size="sm"
+                          className="bg-slate-900 text-white hover:bg-slate-800"
+                        >
+                          <Link href={`/schedules/${schedule.id}?step=allocation`}>
+                            Alocar médicos
+                          </Link>
                         </Button>
                       </div>
                     </article>
