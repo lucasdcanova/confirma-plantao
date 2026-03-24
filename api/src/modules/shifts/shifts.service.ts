@@ -3,11 +3,34 @@ import {
   NotFoundException,
   BadRequestException,
 } from '@nestjs/common'
+import { ShiftSource } from '@prisma/client'
 import { PrismaService } from '../../prisma/prisma.service'
 import { CreateShiftDto } from './dto/create-shift.dto'
 import { CreateBulkShiftsDto } from './dto/create-bulk-shifts.dto'
 import { UpdateShiftDto } from './dto/update-shift.dto'
 import { Decimal } from '@prisma/client/runtime/library'
+
+const SHIFT_DETAIL_INCLUDE = {
+  location: true,
+  schedule: true,
+  confirmations: {
+    include: {
+      user: {
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true,
+          crm: true,
+          specialty: true,
+          avatarUrl: true,
+        },
+      },
+    },
+    orderBy: { createdAt: 'asc' as const },
+  },
+  _count: { select: { confirmations: { where: { status: 'ACCEPTED' as const } } } },
+}
 
 @Injectable()
 export class ShiftsService {
@@ -24,10 +47,7 @@ export class ShiftsService {
 
     return this.prisma.shift.findMany({
       where: { scheduleId },
-      include: {
-        location: true,
-        _count: { select: { confirmations: true } },
-      },
+      include: SHIFT_DETAIL_INCLUDE,
       orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
     })
   }
@@ -38,11 +58,7 @@ export class ShiftsService {
         id,
         schedule: { organizationId },
       },
-      include: {
-        location: true,
-        schedule: true,
-        _count: { select: { confirmations: true } },
-      },
+      include: SHIFT_DETAIL_INCLUDE,
     })
 
     if (!shift) {
@@ -62,7 +78,9 @@ export class ShiftsService {
     }
 
     if (schedule.status === 'CLOSED' || schedule.status === 'ARCHIVED') {
-      throw new BadRequestException('Não é possível adicionar plantões a uma escala fechada ou arquivada')
+      throw new BadRequestException(
+        'Não é possível adicionar plantões a uma escala fechada ou arquivada',
+      )
     }
 
     const location = await this.prisma.location.findFirst({
@@ -83,12 +101,10 @@ export class ShiftsService {
         specialty: dto.specialty,
         requiredCount: dto.requiredCount ?? 1,
         valuePerShift: new Decimal(dto.valuePerShift),
+        source: ShiftSource.EXTRA,
         notes: dto.notes,
       },
-      include: {
-        location: true,
-        _count: { select: { confirmations: true } },
-      },
+      include: SHIFT_DETAIL_INCLUDE,
     })
   }
 
@@ -107,7 +123,9 @@ export class ShiftsService {
     }
 
     if (schedule.status === 'CLOSED' || schedule.status === 'ARCHIVED') {
-      throw new BadRequestException('Não é possível adicionar plantões a uma escala fechada ou arquivada')
+      throw new BadRequestException(
+        'Não é possível adicionar plantões a uma escala fechada ou arquivada',
+      )
     }
 
     const locationIds = [...new Set(dto.shifts.map((s) => s.locationId))]
@@ -131,8 +149,10 @@ export class ShiftsService {
             specialty: shiftDto.specialty,
             requiredCount: shiftDto.requiredCount ?? 1,
             valuePerShift: new Decimal(shiftDto.valuePerShift),
+            source: ShiftSource.EXTRA,
             notes: shiftDto.notes,
           },
+          include: SHIFT_DETAIL_INCLUDE,
         }),
       ),
     )
@@ -147,7 +167,9 @@ export class ShiftsService {
     const shift = await this.findOne(id, organizationId)
 
     if (shift.schedule.status === 'CLOSED' || shift.schedule.status === 'ARCHIVED') {
-      throw new BadRequestException('Não é possível editar plantões de uma escala fechada ou arquivada')
+      throw new BadRequestException(
+        'Não é possível editar plantões de uma escala fechada ou arquivada',
+      )
     }
 
     if (dto.locationId) {
@@ -169,10 +191,7 @@ export class ShiftsService {
         ...(dto.valuePerShift !== undefined && { valuePerShift: new Decimal(dto.valuePerShift) }),
         ...(dto.notes !== undefined && { notes: dto.notes }),
       },
-      include: {
-        location: true,
-        _count: { select: { confirmations: true } },
-      },
+      include: SHIFT_DETAIL_INCLUDE,
     })
   }
 
@@ -187,7 +206,9 @@ export class ShiftsService {
     }
 
     if (shift.schedule.status === 'CLOSED' || shift.schedule.status === 'ARCHIVED') {
-      throw new BadRequestException('Não é possível excluir plantões de uma escala fechada ou arquivada')
+      throw new BadRequestException(
+        'Não é possível excluir plantões de uma escala fechada ou arquivada',
+      )
     }
 
     await this.prisma.shift.delete({ where: { id } })

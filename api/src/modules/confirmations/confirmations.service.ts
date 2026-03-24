@@ -5,6 +5,7 @@ import {
   BadRequestException,
   ForbiddenException,
 } from '@nestjs/common'
+import { ConfirmationStatus, UserRole } from '@prisma/client'
 import { EventEmitter2 } from '@nestjs/event-emitter'
 import { PrismaService } from '../../prisma/prisma.service'
 
@@ -13,6 +14,9 @@ interface ConfirmationFilters {
   page?: number
   limit?: number
 }
+
+const ACTIVE_SCHEDULE_STATUSES = ['DRAFT', 'PUBLISHED'] as const
+const DOCTOR_CONFIRMABLE_SCHEDULE_STATUSES = ['PUBLISHED'] as const
 
 @Injectable()
 export class ConfirmationsService {
@@ -56,7 +60,7 @@ export class ConfirmationsService {
     const where = {
       userId,
       shift: { schedule: { organizationId } },
-      ...(status !== undefined && { status: status as any }),
+      ...(status !== undefined && { status: status as ConfirmationStatus }),
     }
 
     const [data, total] = await Promise.all([
@@ -85,132 +89,75 @@ export class ConfirmationsService {
     }
   }
 
-  async confirm(shiftId: string, userId: string) {
-    const shift = await this.prisma.shift.findFirst({
-      where: { id: shiftId },
-      include: {
-        schedule: true,
-        _count: {
-          select: {
-            confirmations: { where: { status: 'ACCEPTED' } },
-          },
-        },
-      },
+  async confirm(shiftId: string, userId: string, organizationId: string) {
+    return this.assignAcceptedConfirmation({
+      shiftId,
+      userId,
+      organizationId,
+      allowedScheduleStatuses: [...DOCTOR_CONFIRMABLE_SCHEDULE_STATUSES],
+      duplicateMessage: 'Você já confirmou este plantão',
     })
+  }
 
-    if (!shift) {
-      throw new NotFoundException('Plantão não encontrado')
-    }
-
-    if (shift.schedule.status !== 'PUBLISHED') {
-      throw new BadRequestException('Plantão não está disponível para confirmação')
-    }
-
-    const acceptedCount = shift._count.confirmations
-    if (acceptedCount >= shift.requiredCount) {
-      throw new BadRequestException('Plantão já está com vagas preenchidas')
-    }
-
-    // Verificar conflito de horário para o mesmo usuário
-    const existingConflict = await this.prisma.shiftConfirmation.findFirst({
+  async assignByManager(shiftId: string, userId: string, organizationId: string) {
+    const professional = await this.prisma.user.findFirst({
       where: {
-        userId,
-        status: 'ACCEPTED',
-        shift: {
-          date: shift.date,
-          schedule: { status: 'PUBLISHED' },
-          AND: [
-            { startTime: { lt: shift.endTime } },
-            { endTime: { gt: shift.startTime } },
-          ],
-        },
+        id: userId,
+        organizationId,
+        role: UserRole.PROFESSIONAL,
+        isActive: true,
+        deletedAt: null,
       },
+      select: { id: true },
     })
 
-    if (existingConflict) {
-      throw new ConflictException('Você já possui um plantão confirmado neste horário')
+    if (!professional) {
+      throw new NotFoundException('Profissional não encontrado ou indisponível')
     }
 
-    const existing = await this.prisma.shiftConfirmation.findUnique({
-      where: { shiftId_userId: { shiftId, userId } },
+    return this.assignAcceptedConfirmation({
+      shiftId,
+      userId,
+      organizationId,
+      allowedScheduleStatuses: [...ACTIVE_SCHEDULE_STATUSES],
+      duplicateMessage: 'Profissional já designado para este plantão',
     })
-
-    if (existing) {
-      if (existing.status === 'ACCEPTED') {
-        throw new ConflictException('Você já confirmou este plantão')
-      }
-      // Reativar confirmação cancelada
-      const updated = await this.prisma.shiftConfirmation.update({
-        where: { id: existing.id },
-        data: {
-          status: 'ACCEPTED',
-          confirmedAt: new Date(),
-          cancelledAt: null,
-        },
-        include: {
-          shift: { include: { location: true, schedule: true } },
-        },
-      })
-
-      await this.createFinancialRecord(updated.id, userId, shift.valuePerShift)
-      this.emitConfirmedEvent(shift, userId, updated.id)
-      return updated
-    }
-
-    const confirmation = await this.prisma.shiftConfirmation.create({
-      data: {
-        shiftId,
-        userId,
-        status: 'ACCEPTED',
-        confirmedAt: new Date(),
-      },
-      include: {
-        shift: { include: { location: true, schedule: true } },
-      },
-    })
-
-    await this.createFinancialRecord(confirmation.id, userId, shift.valuePerShift)
-    this.emitConfirmedEvent(shift, userId, confirmation.id)
-
-    return confirmation
   }
 
   async cancel(confirmationId: string, userId: string) {
     const confirmation = await this.prisma.shiftConfirmation.findFirst({
       where: { id: confirmationId, userId },
-      include: { shift: { include: { schedule: true } } },
+      include: { shift: { include: { schedule: true, location: true } } },
     })
 
     if (!confirmation) {
       throw new NotFoundException('Confirmação não encontrada')
     }
 
-    if (confirmation.status === 'CANCELLED') {
-      throw new BadRequestException('Confirmação já está cancelada')
-    }
+    return this.cancelConfirmationRecord(confirmation.id, confirmation)
+  }
 
-    if (confirmation.shift.schedule.status === 'CLOSED' || confirmation.shift.schedule.status === 'ARCHIVED') {
-      throw new ForbiddenException('Não é possível cancelar confirmações de escalas fechadas')
-    }
-
-    const updated = await this.prisma.shiftConfirmation.update({
-      where: { id: confirmationId },
-      data: {
-        status: 'CANCELLED',
-        cancelledAt: new Date(),
+  async unassignByManager(confirmationId: string, organizationId: string) {
+    const confirmation = await this.prisma.shiftConfirmation.findFirst({
+      where: {
+        id: confirmationId,
+        shift: { schedule: { organizationId } },
       },
       include: {
-        shift: { include: { location: true, schedule: true } },
+        shift: {
+          include: {
+            schedule: true,
+            location: true,
+          },
+        },
       },
     })
 
-    // Cancelar registro financeiro associado
-    await this.prisma.financialRecord.updateMany({
-      where: { confirmationId, status: 'PENDING' },
-      data: { status: 'CANCELLED' },
-    })
+    if (!confirmation) {
+      throw new NotFoundException('Confirmação não encontrada')
+    }
 
-    return updated
+    return this.cancelConfirmationRecord(confirmation.id, confirmation)
   }
 
   async getAvailableShifts(userId: string, organizationId: string) {
@@ -221,7 +168,6 @@ export class ConfirmationsService {
 
     if (!user) throw new NotFoundException('Usuário não encontrado')
 
-    // Buscar IDs de plantões já confirmados pelo usuário
     const confirmedShiftIds = await this.prisma.shiftConfirmation
       .findMany({
         where: { userId, status: 'ACCEPTED' },
@@ -250,19 +196,170 @@ export class ConfirmationsService {
       orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
     })
 
-    // Filtrar plantões que ainda têm vagas
-    const available = shifts.filter(
-      (shift) => shift._count.confirmations < shift.requiredCount,
-    )
-
-    return available
+    return shifts.filter((shift) => shift._count.confirmations < shift.requiredCount)
   }
 
-  private async createFinancialRecord(
+  private async assignAcceptedConfirmation(input: {
+    shiftId: string
+    userId: string
+    organizationId: string
+    allowedScheduleStatuses: string[]
+    duplicateMessage: string
+  }) {
+    const { shiftId, userId, organizationId, allowedScheduleStatuses, duplicateMessage } = input
+
+    const shift = await this.prisma.shift.findFirst({
+      where: {
+        id: shiftId,
+        schedule: { organizationId },
+      },
+      include: {
+        schedule: true,
+        location: true,
+        _count: {
+          select: {
+            confirmations: { where: { status: 'ACCEPTED' } },
+          },
+        },
+      },
+    })
+
+    if (!shift) {
+      throw new NotFoundException('Plantão não encontrado')
+    }
+
+    if (!allowedScheduleStatuses.includes(shift.schedule.status)) {
+      if (allowedScheduleStatuses.length === 1 && allowedScheduleStatuses[0] === 'PUBLISHED') {
+        throw new BadRequestException('Plantão não está disponível para confirmação')
+      }
+
+      throw new BadRequestException('Não é possível designar profissionais para esta escala')
+    }
+
+    const existing = await this.prisma.shiftConfirmation.findUnique({
+      where: { shiftId_userId: { shiftId, userId } },
+    })
+
+    if (existing?.status === 'ACCEPTED') {
+      throw new ConflictException(duplicateMessage)
+    }
+
+    const acceptedCount = shift._count.confirmations
+    if (acceptedCount >= shift.requiredCount) {
+      throw new BadRequestException('Plantão já está com vagas preenchidas')
+    }
+
+    const existingConflict = await this.prisma.shiftConfirmation.findFirst({
+      where: {
+        userId,
+        status: 'ACCEPTED',
+        NOT: { shiftId },
+        shift: {
+          schedule: {
+            organizationId,
+            status: { in: [...ACTIVE_SCHEDULE_STATUSES] },
+          },
+          date: shift.date,
+          AND: [{ startTime: { lt: shift.endTime } }, { endTime: { gt: shift.startTime } }],
+        },
+      },
+    })
+
+    if (existingConflict) {
+      throw new ConflictException('Este profissional já possui um plantão confirmado neste horário')
+    }
+
+    if (existing) {
+      const updated = await this.prisma.shiftConfirmation.update({
+        where: { id: existing.id },
+        data: {
+          status: 'ACCEPTED',
+          confirmedAt: new Date(),
+          cancelledAt: null,
+        },
+        include: {
+          shift: {
+            include: {
+              location: true,
+              schedule: true,
+            },
+          },
+        },
+      })
+
+      await this.ensureFinancialRecord(updated.id, userId, shift.valuePerShift)
+      this.emitConfirmedEvent(shift, userId, updated.id)
+      return updated
+    }
+
+    const confirmation = await this.prisma.shiftConfirmation.create({
+      data: {
+        shiftId,
+        userId,
+        status: 'ACCEPTED',
+        confirmedAt: new Date(),
+      },
+      include: {
+        shift: {
+          include: {
+            location: true,
+            schedule: true,
+          },
+        },
+      },
+    })
+
+    await this.ensureFinancialRecord(confirmation.id, userId, shift.valuePerShift)
+    this.emitConfirmedEvent(shift, userId, confirmation.id)
+
+    return confirmation
+  }
+
+  private async cancelConfirmationRecord(
     confirmationId: string,
-    userId: string,
-    amount: any,
+    confirmation: {
+      status: ConfirmationStatus
+      shift: {
+        schedule: { status: string }
+      }
+    },
   ) {
+    if (confirmation.status === 'CANCELLED') {
+      throw new BadRequestException('Confirmação já está cancelada')
+    }
+
+    if (
+      confirmation.shift.schedule.status === 'CLOSED' ||
+      confirmation.shift.schedule.status === 'ARCHIVED'
+    ) {
+      throw new ForbiddenException('Não é possível cancelar confirmações de escalas fechadas')
+    }
+
+    const updated = await this.prisma.shiftConfirmation.update({
+      where: { id: confirmationId },
+      data: {
+        status: 'CANCELLED',
+        cancelledAt: new Date(),
+      },
+      include: {
+        shift: {
+          include: {
+            location: true,
+            schedule: true,
+          },
+        },
+      },
+    })
+
+    await this.prisma.financialRecord.updateMany({
+      where: { confirmationId, status: 'PENDING' },
+      data: { status: 'CANCELLED' },
+    })
+
+    return updated
+  }
+
+  private async ensureFinancialRecord(confirmationId: string, userId: string, amount: unknown) {
     const existing = await this.prisma.financialRecord.findUnique({
       where: { confirmationId },
     })
@@ -276,7 +373,16 @@ export class ConfirmationsService {
           status: 'PENDING',
         },
       })
+      return
     }
+
+    await this.prisma.financialRecord.update({
+      where: { confirmationId },
+      data: {
+        amount,
+        status: existing.status === 'CANCELLED' ? 'PENDING' : existing.status,
+      },
+    })
   }
 
   private emitConfirmedEvent(

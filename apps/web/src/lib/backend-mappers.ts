@@ -1,4 +1,9 @@
-import type { ScheduleCoverageMode, ScheduleStatus } from '@agendaplantao/shared'
+import type {
+  ConfirmationStatus,
+  ScheduleCoverageMode,
+  ScheduleStatus,
+  ShiftSource,
+} from '@agendaplantao/shared'
 import type { ManagerLocation } from '@/store/locations.store'
 import type { ProfessionalProfile } from '@/store/professionals.store'
 import type { ManagerSchedule, ScheduleGeofenceConfig } from '@/store/schedules.store'
@@ -41,12 +46,42 @@ type ApiSchedule = {
 
 type ApiShift = {
   id: string
+  scheduleId: string
   date: string
   startTime: string
   endTime: string
+  specialty?: string | null
   requiredCount?: number | null
+  valuePerShift?: string | number | null
+  source?: ShiftSource | null
   notes?: string | null
   locationId: string
+  createdAt?: string
+  location?: ApiLocation | null
+  confirmations?: ApiShiftConfirmation[] | null
+  _count?: {
+    confirmations?: number | null
+  } | null
+}
+
+type ApiShiftConfirmation = {
+  id: string
+  shiftId: string
+  userId: string
+  status: ConfirmationStatus
+  confirmedAt?: string | null
+  cancelledAt?: string | null
+  notes?: string | null
+  createdAt: string
+  user?: {
+    id: string
+    name: string
+    email?: string | null
+    role?: string | null
+    crm?: string | null
+    specialty?: string | null
+    avatarUrl?: string | null
+  } | null
 }
 
 type ApiUser = {
@@ -107,16 +142,70 @@ function buildScheduleGeofence(schedule: ApiSchedule): ScheduleGeofenceConfig | 
 }
 
 export function mapApiScheduleToManager(schedule: ApiSchedule): ManagerSchedule {
-  const extraShifts =
-    schedule.shifts?.map((shift) => ({
+  const shifts =
+    schedule.shifts?.map((shift) => {
+      const acceptedConfirmations =
+        shift.confirmations?.filter((confirmation) => confirmation.status === 'ACCEPTED') ?? []
+
+      return {
+        id: shift.id,
+        scheduleId: shift.scheduleId,
+        locationId: shift.locationId,
+        date: toDateKey(shift.date),
+        startTime: shift.startTime,
+        endTime: shift.endTime,
+        specialty: shift.specialty ?? undefined,
+        requiredCount: shift.requiredCount ?? 1,
+        valuePerShift:
+          Number.isFinite(Number(shift.valuePerShift)) && Number(shift.valuePerShift) > 0
+            ? Number(shift.valuePerShift)
+            : 0,
+        source: shift.source ?? 'EXTRA',
+        notes: shift.notes ?? undefined,
+        createdAt: toDateKey(shift.createdAt),
+        location: shift.location
+          ? {
+              id: shift.location.id,
+              name: shift.location.name,
+            }
+          : undefined,
+        confirmations:
+          shift.confirmations?.map((confirmation) => ({
+            id: confirmation.id,
+            shiftId: confirmation.shiftId,
+            userId: confirmation.userId,
+            status: confirmation.status,
+            confirmedAt: confirmation.confirmedAt ?? undefined,
+            cancelledAt: confirmation.cancelledAt ?? undefined,
+            notes: confirmation.notes ?? undefined,
+            createdAt: confirmation.createdAt,
+            user: confirmation.user
+              ? {
+                  id: confirmation.user.id,
+                  name: confirmation.user.name,
+                  email: confirmation.user.email ?? undefined,
+                  role: confirmation.user.role ?? undefined,
+                  crm: confirmation.user.crm ?? undefined,
+                  specialty: confirmation.user.specialty ?? undefined,
+                  avatarUrl: confirmation.user.avatarUrl ?? undefined,
+                }
+              : undefined,
+          })) ?? [],
+        confirmedCount: shift._count?.confirmations ?? acceptedConfirmations.length,
+      }
+    }) ?? []
+
+  const extraShifts = shifts
+    .filter((shift) => shift.source === 'EXTRA')
+    .map((shift) => ({
       id: shift.id,
-      date: toDateKey(shift.date),
+      date: shift.date,
       startTime: shift.startTime,
       endTime: shift.endTime,
-      requiredCount: shift.requiredCount ?? 1,
-      notes: shift.notes ?? undefined,
+      requiredCount: shift.requiredCount,
+      notes: shift.notes,
       locationId: shift.locationId,
-    })) ?? []
+    }))
 
   return {
     id: schedule.id,
@@ -135,7 +224,7 @@ export function mapApiScheduleToManager(schedule: ApiSchedule): ManagerSchedule 
     publishedAt: schedule.publishedAt ? toDateKey(schedule.publishedAt) : undefined,
     createdAt: toDateKey(schedule.createdAt),
     updatedAt: toDateKey(schedule.updatedAt),
-    shifts: [],
+    shifts,
     location: schedule.location
       ? {
           id: schedule.location.id,

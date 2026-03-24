@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
-import { useParams, useRouter } from 'next/navigation'
+import { useParams, useRouter, useSearchParams } from 'next/navigation'
 import {
   ArrowLeft,
   Calendar,
@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import type { ScheduleCoverageMode, ScheduleStatus } from '@agendaplantao/shared'
 import { Header } from '@/components/layout/header'
+import { ScheduleOperationsWorkspace } from '@/components/schedules/schedule-operations-workspace'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -30,13 +31,18 @@ import { Label } from '@/components/ui/label'
 import { SHIFT_STATUS_CONFIG, cn, formatCurrency, formatDate } from '@/lib/utils'
 import { OPEN_ENDED_SCHEDULE_END_DATE, isOpenEndedSchedule } from '@/lib/schedule-range'
 import { getApiClient } from '@/lib/api'
-import { mapApiLocationToManager, mapApiScheduleToManager } from '@/lib/backend-mappers'
+import {
+  mapApiLocationToManager,
+  mapApiProfessionalToProfessional,
+  mapApiScheduleToManager,
+} from '@/lib/backend-mappers'
 import {
   useSchedulesStore,
   type ScheduleEditorInput,
 } from '@/store/schedules.store'
 import { useLocationsStore } from '@/store/locations.store'
 import { useAuthStore } from '@/store/auth.store'
+import { useProfessionalsStore } from '@/store/professionals.store'
 
 const GeofencePickerMap = dynamic(
   () => import('@/components/maps/geofence-picker-map').then((mod) => mod.GeofencePickerMap),
@@ -261,16 +267,21 @@ function formatCoverageWindow(
 export default function ScheduleDetailsPage() {
   const params = useParams<{ id: string | string[] }>()
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   const rawId = params?.id
   const scheduleId = Array.isArray(rawId) ? rawId[0] : rawId
   const isCreateMode = scheduleId === 'new'
+  const highlightAllocation = searchParams.get('step') === 'allocation'
 
   const schedules = useSchedulesStore((state) => state.schedules)
   const upsertSchedule = useSchedulesStore((state) => state.upsertSchedule)
   const removeSchedule = useSchedulesStore((state) => state.removeSchedule)
   const locations = useLocationsStore((state) => state.locations)
   const setLocations = useLocationsStore((state) => state.setLocations)
+  const professionals = useProfessionalsStore((state) => state.professionals)
+  const professionalsFetched = useProfessionalsStore((state) => state.hasFetched)
+  const setProfessionals = useProfessionalsStore((state) => state.setProfessionals)
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
 
   const defaultLocationId =
@@ -286,7 +297,7 @@ export default function ScheduleDetailsPage() {
   )
 
   useEffect(() => {
-    if (!isAuthenticated || isCreateMode || !scheduleId || schedule) return
+    if (!isAuthenticated || isCreateMode || !scheduleId) return
     let cancelled = false
 
     const loadSchedule = async () => {
@@ -306,7 +317,7 @@ export default function ScheduleDetailsPage() {
     return () => {
       cancelled = true
     }
-  }, [isAuthenticated, isCreateMode, schedule, scheduleId, upsertSchedule])
+  }, [isAuthenticated, isCreateMode, scheduleId, upsertSchedule])
 
   const [form, setForm] = useState<ScheduleFormValues>(() => buildDefaultForm(defaultLocationId))
   const [extraShiftForm, setExtraShiftForm] =
@@ -356,6 +367,30 @@ export default function ScheduleDetailsPage() {
       cancelled = true
     }
   }, [isAuthenticated, setLocations])
+
+  useEffect(() => {
+    if (!isAuthenticated || professionalsFetched) return
+    let cancelled = false
+
+    const loadProfessionals = async () => {
+      try {
+        const api = getApiClient()
+        const response = await api
+          .get('users', { searchParams: { role: 'PROFESSIONAL', limit: 100 } })
+          .json<{ data: Parameters<typeof mapApiProfessionalToProfessional>[0][] }>()
+
+        if (cancelled) return
+        setProfessionals(response.data.map((professional) => mapApiProfessionalToProfessional(professional)))
+      } catch {
+        // mantém UI funcional com estado já carregado anteriormente
+      }
+    }
+
+    void loadProfessionals()
+    return () => {
+      cancelled = true
+    }
+  }, [isAuthenticated, professionalsFetched, setProfessionals])
 
   const statusConfig = SHIFT_STATUS_CONFIG[form.status]
   const selectedLocation = locations.find((location) => location.id === form.locationId)
@@ -632,8 +667,7 @@ export default function ScheduleDetailsPage() {
             createdResponse as Parameters<typeof mapApiScheduleToManager>[0],
           ),
         )
-        setSuccessMessage('Escala criada com sucesso.')
-        router.replace(`/schedules/${created.id}`)
+        router.replace(`/schedules/${created.id}?step=allocation`)
         return
       }
 
@@ -858,6 +892,27 @@ export default function ScheduleDetailsPage() {
     )
   }
 
+  const handleAssignProfessional = async (shiftId: string, userId: string) => {
+    if (!scheduleId || isCreateMode) return
+
+    const api = getApiClient()
+    await api.post('confirmations/assign', {
+      json: {
+        shiftId,
+        userId,
+      },
+    })
+    await refreshScheduleDetails()
+  }
+
+  const handleUnassignProfessional = async (confirmationId: string) => {
+    if (!scheduleId || isCreateMode) return
+
+    const api = getApiClient()
+    await api.post(`confirmations/unassign/${confirmationId}`)
+    await refreshScheduleDetails()
+  }
+
   const handleAddExtraShift = async () => {
     if (isCreateMode || !scheduleId || !schedule) {
       setErrorMessage('Salve a escala primeiro para incluir turnos extras.')
@@ -878,7 +933,7 @@ export default function ScheduleDetailsPage() {
           endTime: extraShiftForm.endTime,
           requiredCount: Number(extraShiftForm.requiredCount),
           notes: extraShiftForm.notes?.trim() || undefined,
-          valuePerShift: ((schedule.shiftValue ?? 0) / 100).toFixed(2),
+          valuePerShift: String(schedule.shiftValue ?? 0),
         },
       })
 
@@ -960,6 +1015,17 @@ export default function ScheduleDetailsPage() {
 
         <div className="mx-auto grid w-full max-w-6xl gap-5 xl:grid-cols-[1.4fr_1fr]">
           <div className="space-y-5">
+            {!isCreateMode && schedule ? (
+              <ScheduleOperationsWorkspace
+                schedule={schedule}
+                professionals={professionals}
+                locationNameById={locationNameById}
+                highlightOnboarding={highlightAllocation}
+                onAssignProfessional={handleAssignProfessional}
+                onUnassignProfessional={handleUnassignProfessional}
+              />
+            ) : null}
+
             <form
               onSubmit={handleSave}
               className="border-border bg-card shadow-card rounded-2xl border p-6"
@@ -1877,6 +1943,12 @@ export default function ScheduleDetailsPage() {
                     Atualizada em{' '}
                     <span className="text-foreground font-medium">
                       {formatDate(schedule.updatedAt)}
+                    </span>
+                  </p>
+                  <p>
+                    Plantões totais:{' '}
+                    <span className="text-foreground font-medium">
+                      {schedule.shifts?.length ?? 0}
                     </span>
                   </p>
                   <p>

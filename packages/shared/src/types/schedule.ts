@@ -2,6 +2,7 @@ export type ScheduleStatus = 'DRAFT' | 'PUBLISHED' | 'CLOSED' | 'ARCHIVED'
 export type ConfirmationStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED'
 export type FinancialStatus = 'PENDING' | 'CONFIRMED' | 'PAID' | 'CANCELLED'
 export type ScheduleCoverageMode = 'FULL_DAY' | 'CUSTOM_WINDOW'
+export type ShiftSource = 'BASE' | 'EXTRA'
 
 export interface Schedule {
   id: string
@@ -37,10 +38,15 @@ export interface Shift {
   specialty?: string
   requiredCount: number
   valuePerShift: number
+  source?: ShiftSource
   notes?: string
   createdAt: string
   confirmations?: ShiftConfirmation[]
   confirmedCount?: number
+  location?: {
+    id: string
+    name: string
+  }
 }
 
 export interface ShiftConfirmation {
@@ -55,6 +61,9 @@ export interface ShiftConfirmation {
   user?: {
     id: string
     name: string
+    email?: string
+    crm?: string
+    role?: string
     avatarUrl?: string
     specialty?: string
   }
