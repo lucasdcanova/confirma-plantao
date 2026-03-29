@@ -359,7 +359,7 @@ export class ConfirmationsService {
     return updated
   }
 
-  private async ensureFinancialRecord(confirmationId: string, userId: string, amount: unknown) {
+  private async ensureFinancialRecord(confirmationId: string, userId: string, amount: number) {
     const existing = await this.prisma.financialRecord.findUnique({
       where: { confirmationId },
     })
