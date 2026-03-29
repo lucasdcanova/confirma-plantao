@@ -6,6 +6,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common'
 import { ConfirmationStatus, UserRole } from '@prisma/client'
+import { Decimal } from '@prisma/client/runtime/library'
 import { EventEmitter2 } from '@nestjs/event-emitter'
 import { PrismaService } from '../../prisma/prisma.service'
 
@@ -359,7 +360,7 @@ export class ConfirmationsService {
     return updated
   }
 
-  private async ensureFinancialRecord(confirmationId: string, userId: string, amount: number) {
+  private async ensureFinancialRecord(confirmationId: string, userId: string, amount: Decimal) {
     const existing = await this.prisma.financialRecord.findUnique({
       where: { confirmationId },
     })
