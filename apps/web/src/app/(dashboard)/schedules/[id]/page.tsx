@@ -437,7 +437,10 @@ export default function ScheduleDetailsPage() {
   const parsedGeofenceRadius = Number(form.geofenceRadiusMeters)
   const safeGeofenceRadius = clampGeofenceRadius(parsedGeofenceRadius)
   const geofencePoint =
-    Number.isFinite(parsedGeofenceLat) && Number.isFinite(parsedGeofenceLng)
+    form.geofenceLat.trim() !== '' &&
+    form.geofenceLng.trim() !== '' &&
+    Number.isFinite(parsedGeofenceLat) &&
+    Number.isFinite(parsedGeofenceLng)
       ? { lat: parsedGeofenceLat, lng: parsedGeofenceLng }
       : null
   const geofenceAddressLabel =
