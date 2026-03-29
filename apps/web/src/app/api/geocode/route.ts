@@ -124,7 +124,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ results })
     }
 
-    if (Number.isFinite(lat) && Number.isFinite(lng)) {
+    if (Number.isFinite(lat) && Number.isFinite(lng) && (lat !== 0 || lng !== 0)) {
       const searchParams = new URLSearchParams({
         lat: lat.toFixed(6),
         lon: lng.toFixed(6),
