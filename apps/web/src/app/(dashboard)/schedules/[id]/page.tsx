@@ -20,6 +20,10 @@ import {
   LocateFixed,
   Search,
   X,
+  Users,
+  Settings2,
+  MapPinned,
+  CalendarPlus,
 } from 'lucide-react'
 import type { ScheduleCoverageMode, ScheduleStatus } from '@agendaplantao/shared'
 import { Header } from '@/components/layout/header'
@@ -318,6 +322,10 @@ export default function ScheduleDetailsPage() {
       cancelled = true
     }
   }, [isAuthenticated, isCreateMode, scheduleId, upsertSchedule])
+
+  const [activeTab, setActiveTab] = useState<'allocation' | 'config' | 'geofence' | 'extras'>(
+    isCreateMode ? 'config' : 'allocation',
+  )
 
   const [form, setForm] = useState<ScheduleFormValues>(() => buildDefaultForm(defaultLocationId))
   const [extraShiftForm, setExtraShiftForm] =
@@ -995,11 +1003,19 @@ export default function ScheduleDetailsPage() {
     )
   }
 
+  const TABS = [
+    ...(!isCreateMode ? [{ id: 'allocation' as const, label: 'Alocação', icon: Users }] : []),
+    { id: 'config' as const, label: 'Configuração', icon: Settings2 },
+    { id: 'geofence' as const, label: 'Geofence', icon: MapPinned },
+    ...(!isCreateMode ? [{ id: 'extras' as const, label: 'Turnos Extras', icon: CalendarPlus }] : []),
+  ]
+
   return (
     <>
       <Header title={formTitle} subtitle={detailsSubtitle} />
 
-      <div className="space-y-5 p-6">
+      <div className="space-y-4 p-6">
+        {/* Top bar: back + delete */}
         <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
           <Button asChild variant="ghost" className="w-fit gap-2">
             <Link href="/schedules">
@@ -1016,9 +1032,54 @@ export default function ScheduleDetailsPage() {
           )}
         </div>
 
+        {/* Tabs navigation */}
+        <div className="mx-auto w-full max-w-6xl">
+          <div className="border-border flex gap-1 overflow-x-auto rounded-xl border bg-slate-50/80 p-1 dark:bg-slate-900/50">
+            {TABS.map((tab) => {
+              const Icon = tab.icon
+              const isActive = activeTab === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setActiveTab(tab.id)}
+                  className={cn(
+                    'inline-flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium transition-all',
+                    isActive
+                      ? 'bg-card text-foreground shadow-card'
+                      : 'text-muted-foreground hover:bg-card/50 hover:text-foreground',
+                  )}
+                >
+                  <Icon className="h-4 w-4" />
+                  {tab.label}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        {/* Feedback messages (always visible) */}
+        {(errorMessage || successMessage) && (
+          <div className="mx-auto w-full max-w-6xl space-y-2">
+            {errorMessage && (
+              <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{errorMessage}</span>
+              </div>
+            )}
+            {successMessage && (
+              <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
+                {successMessage}
+              </div>
+            )}
+          </div>
+        )}
+
         <div className="mx-auto grid w-full max-w-6xl gap-5 xl:grid-cols-[1.4fr_1fr]">
-          <div className="space-y-5">
-            {!isCreateMode && schedule ? (
+          {/* Main content area */}
+          <div className="min-w-0">
+            {/* ═══ TAB: Alocação ═══ */}
+            {activeTab === 'allocation' && !isCreateMode && schedule && (
               <ScheduleOperationsWorkspace
                 schedule={schedule}
                 professionals={professionals}
@@ -1027,800 +1088,807 @@ export default function ScheduleDetailsPage() {
                 onAssignProfessional={handleAssignProfessional}
                 onUnassignProfessional={handleUnassignProfessional}
               />
-            ) : null}
+            )}
 
-            <form
-              onSubmit={handleSave}
-              className="border-border bg-card shadow-card rounded-2xl border p-6"
-            >
-              <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-foreground text-xl font-bold">
-                    Dados da escala
-                  </h2>
-                  <p className="text-muted-foreground text-sm">
-                    Preencha e salve para criar/editar a escala no ambiente do gestor.
-                  </p>
-                </div>
-                <Badge className={statusConfig.color}>{statusConfig.label}</Badge>
-              </div>
-
-              <div className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="schedule-title">Título</Label>
-                  <Input
-                    id="schedule-title"
-                    value={form.title}
-                    onChange={(event) =>
-                      setForm((prev) => ({ ...prev, title: event.target.value }))
-                    }
-                    placeholder="Ex.: Cobertura UTI Adulto - Março 2026"
-                    required
-                  />
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="schedule-description">Descrição</Label>
-                  <textarea
-                    id="schedule-description"
-                    value={form.description}
-                    onChange={(event) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        description: event.target.value,
-                      }))
-                    }
-                    rows={4}
-                    className="border-input bg-card text-foreground shadow-card placeholder:text-muted-foreground focus-visible:ring-ring focus-visible:ring-offset-background flex w-full resize-y rounded-md border px-3 py-2 text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                    placeholder="Resumo operacional, observações e orientação para o mês."
-                  />
-                </div>
-
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="schedule-location">Local</Label>
-                    <select
-                      id="schedule-location"
-                      value={form.locationId}
-                      disabled={!hasLocations}
-                      onChange={(event) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          locationId: event.target.value,
-                        }))
-                      }
-                      className="border-input bg-card text-foreground shadow-card focus-visible:ring-ring focus-visible:ring-offset-background h-10 w-full rounded-md border px-3 text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                    >
-                      {locations.map((location) => (
-                        <option key={location.id} value={location.id}>
-                          {location.name}
-                          {!location.isActive ? ' (inativo)' : ''}
-                        </option>
-                      ))}
-                    </select>
-                    {!hasLocations && (
-                      <p className="text-muted-foreground text-xs">
-                        Cadastre um setor na página de setores para habilitar a criação da escala.
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="schedule-status">Status</Label>
-                    <select
-                      id="schedule-status"
-                      value={form.status}
-                      onChange={(event) => {
-                        const nextStatus = event.target.value as ScheduleStatus
-                        setForm((prev) => ({
-                          ...prev,
-                          status: nextStatus,
-                          publishedAt:
-                            nextStatus === 'DRAFT'
-                              ? ''
-                              : prev.publishedAt || new Date().toISOString().slice(0, 10),
-                        }))
-                      }}
-                      className="border-input bg-card text-foreground shadow-card focus-visible:ring-ring focus-visible:ring-offset-background h-10 w-full rounded-md border px-3 text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                    >
-                      {STATUS_OPTIONS.map((statusOption) => (
-                        <option key={statusOption.value} value={statusOption.value}>
-                          {statusOption.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="schedule-shift-value">Valor por plantão (R$)</Label>
-                  <Input
-                    id="schedule-shift-value"
-                    value={form.shiftValue}
-                    onChange={(event) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        shiftValue: event.target.value,
-                      }))
-                    }
-                    placeholder="1400,00"
-                  />
-                  <p className="text-muted-foreground text-xs">
-                    Este valor alimenta os relatórios financeiros do gestor e os relatórios de
-                    ganhos dos médicos vinculados à escala.
-                  </p>
-                </div>
-
-                <div className="border-border bg-background space-y-3 rounded-xl border p-4">
+            {/* ═══ TAB: Configuração ═══ */}
+            {activeTab === 'config' && (
+              <form
+                onSubmit={handleSave}
+                className="border-border bg-card shadow-card rounded-2xl border p-6"
+              >
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <p className="text-foreground text-sm font-medium">
-                      Cobertura e composição dos plantões
-                    </p>
-                    <p className="text-muted-foreground mt-1 text-xs">
-                      Defina se a escala cobre 24h ou um período específico, a duração de cada
-                      plantão e quantos médicos ficam por plantão.
-                    </p>
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="schedule-coverage-mode">Modelo de cobertura</Label>
-                    <select
-                      id="schedule-coverage-mode"
-                      value={form.coverageMode}
-                      onChange={(event) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          coverageMode: event.target.value as ScheduleCoverageMode,
-                        }))
-                      }
-                      className="border-input bg-card text-foreground shadow-card focus-visible:ring-ring focus-visible:ring-offset-background h-10 w-full rounded-md border px-3 text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
-                    >
-                      {COVERAGE_MODE_OPTIONS.map((option) => (
-                        <option key={option.value} value={option.value}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  {form.coverageMode === 'CUSTOM_WINDOW' && (
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="schedule-coverage-start">Início da cobertura</Label>
-                        <Input
-                          id="schedule-coverage-start"
-                          type="time"
-                          value={form.coverageStartTime}
-                          onChange={(event) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              coverageStartTime: event.target.value,
-                            }))
-                          }
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="schedule-coverage-end">Fim da cobertura</Label>
-                        <Input
-                          id="schedule-coverage-end"
-                          type="time"
-                          value={form.coverageEndTime}
-                          onChange={(event) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              coverageEndTime: event.target.value,
-                            }))
-                          }
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  <div className="grid gap-3 md:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="schedule-shift-duration-hours">Duração de cada plantão (h)</Label>
-                      <Input
-                        id="schedule-shift-duration-hours"
-                        type="number"
-                        min={1}
-                        step={1}
-                        value={form.shiftDurationHours}
-                        onChange={(event) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            shiftDurationHours: event.target.value,
-                          }))
-                        }
-                        placeholder="12"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="schedule-professionals-per-shift">Médicos por plantão</Label>
-                      <Input
-                        id="schedule-professionals-per-shift"
-                        type="number"
-                        min={1}
-                        step={1}
-                        value={form.professionalsPerShift}
-                        onChange={(event) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            professionalsPerShift: event.target.value,
-                          }))
-                        }
-                        placeholder="2"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                    <p className="text-foreground text-sm font-medium">Prévia operacional</p>
-                    <p className="text-muted-foreground mt-1 text-xs">
-                      {Number.isInteger(shiftsPerCoveragePeriod) &&
-                      Number.isFinite(doctorsPerCoveragePeriod)
-                        ? form.coverageMode === 'FULL_DAY'
-                          ? `${shiftsPerDay.toFixed(0)} plantão(ões)/dia · ${doctorsPerDay.toFixed(0)} médico(s)/dia`
-                          : `${shiftsPerCoveragePeriod.toFixed(0)} plantão(ões) no período · ${doctorsPerCoveragePeriod.toFixed(0)} médico(s) no período`
-                        : 'Ajuste a cobertura e a duração para gerar uma divisão exata de plantões.'}
+                    <h2 className="font-display text-foreground text-xl font-bold">
+                      Dados da escala
+                    </h2>
+                    <p className="text-muted-foreground text-sm">
+                      Preencha e salve para criar/editar a escala no ambiente do gestor.
                     </p>
                   </div>
+                  <Badge className={statusConfig.color}>{statusConfig.label}</Badge>
                 </div>
 
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-                    <div>
-                      <p className="text-foreground text-sm font-medium">Escala sem data final</p>
-                      <p className="text-muted-foreground text-xs">
-                        Mantém a escala aberta até que a gestão feche manualmente.
-                      </p>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={form.openEnded}
+                <div className="space-y-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="schedule-title">Título</Label>
+                    <Input
+                      id="schedule-title"
+                      value={form.title}
                       onChange={(event) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          openEnded: event.target.checked,
-                          endDate: event.target.checked ? '' : prev.endDate,
-                        }))
+                        setForm((prev) => ({ ...prev, title: event.target.value }))
                       }
-                      className="border-border text-brand-600 focus:ring-brand-500 h-4 w-4 rounded"
+                      placeholder="Ex.: Cobertura UTI Adulto - Março 2026"
+                      required
                     />
                   </div>
 
-                  <div className={form.openEnded ? 'grid gap-4 md:grid-cols-1' : 'grid gap-4 md:grid-cols-2'}>
+                  <div className="space-y-2">
+                    <Label htmlFor="schedule-description">Descrição</Label>
+                    <textarea
+                      id="schedule-description"
+                      value={form.description}
+                      onChange={(event) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          description: event.target.value,
+                        }))
+                      }
+                      rows={3}
+                      className="border-input bg-card text-foreground shadow-card placeholder:text-muted-foreground focus-visible:ring-ring focus-visible:ring-offset-background flex w-full resize-y rounded-md border px-3 py-2 text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                      placeholder="Resumo operacional, observações e orientação para o mês."
+                    />
+                  </div>
+
+                  <div className="grid gap-4 md:grid-cols-2">
                     <div className="space-y-2">
-                      <Label htmlFor="schedule-start">Data inicial</Label>
-                      <Input
-                        id="schedule-start"
-                        type="date"
-                        value={form.startDate}
+                      <Label htmlFor="schedule-location">Local</Label>
+                      <select
+                        id="schedule-location"
+                        value={form.locationId}
+                        disabled={!hasLocations}
                         onChange={(event) =>
                           setForm((prev) => ({
                             ...prev,
-                            startDate: event.target.value,
+                            locationId: event.target.value,
                           }))
                         }
-                        required
-                      />
+                        className="border-input bg-card text-foreground shadow-card focus-visible:ring-ring focus-visible:ring-offset-background h-10 w-full rounded-md border px-3 text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                      >
+                        {locations.map((location) => (
+                          <option key={location.id} value={location.id}>
+                            {location.name}
+                            {!location.isActive ? ' (inativo)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                      {!hasLocations && (
+                        <p className="text-muted-foreground text-xs">
+                          Cadastre um setor na página de setores para habilitar a criação da escala.
+                        </p>
+                      )}
                     </div>
 
-                    {!form.openEnded && (
-                      <div className="space-y-2">
-                        <Label htmlFor="schedule-end">Data final</Label>
+                    <div className="space-y-2">
+                      <Label htmlFor="schedule-status">Status</Label>
+                      <select
+                        id="schedule-status"
+                        value={form.status}
+                        onChange={(event) => {
+                          const nextStatus = event.target.value as ScheduleStatus
+                          setForm((prev) => ({
+                            ...prev,
+                            status: nextStatus,
+                            publishedAt:
+                              nextStatus === 'DRAFT'
+                                ? ''
+                                : prev.publishedAt || new Date().toISOString().slice(0, 10),
+                          }))
+                        }}
+                        className="border-input bg-card text-foreground shadow-card focus-visible:ring-ring focus-visible:ring-offset-background h-10 w-full rounded-md border px-3 text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                      >
+                        {STATUS_OPTIONS.map((statusOption) => (
+                          <option key={statusOption.value} value={statusOption.value}>
+                            {statusOption.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="schedule-shift-value">Valor por plantão (R$)</Label>
+                    <Input
+                      id="schedule-shift-value"
+                      value={form.shiftValue}
+                      onChange={(event) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          shiftValue: event.target.value,
+                        }))
+                      }
+                      placeholder="1400,00"
+                    />
+                    <p className="text-muted-foreground text-xs">
+                      Este valor alimenta os relatórios financeiros do gestor e os relatórios de
+                      ganhos dos médicos vinculados à escala.
+                    </p>
+                  </div>
+
+                  <div className="border-border bg-background space-y-3 rounded-xl border p-4">
+                    <div>
+                      <p className="text-foreground text-sm font-medium">
+                        Cobertura e composição dos plantões
+                      </p>
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        Defina se a escala cobre 24h ou um período específico, a duração de cada
+                        plantão e quantos médicos ficam por plantão.
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <Label htmlFor="schedule-coverage-mode">Modelo de cobertura</Label>
+                      <select
+                        id="schedule-coverage-mode"
+                        value={form.coverageMode}
+                        onChange={(event) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            coverageMode: event.target.value as ScheduleCoverageMode,
+                          }))
+                        }
+                        className="border-input bg-card text-foreground shadow-card focus-visible:ring-ring focus-visible:ring-offset-background h-10 w-full rounded-md border px-3 text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                      >
+                        {COVERAGE_MODE_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {form.coverageMode === 'CUSTOM_WINDOW' && (
+                      <div className="grid gap-3 md:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label htmlFor="schedule-coverage-start">Início da cobertura</Label>
+                          <Input
+                            id="schedule-coverage-start"
+                            type="time"
+                            value={form.coverageStartTime}
+                            onChange={(event) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                coverageStartTime: event.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label htmlFor="schedule-coverage-end">Fim da cobertura</Label>
+                          <Input
+                            id="schedule-coverage-end"
+                            type="time"
+                            value={form.coverageEndTime}
+                            onChange={(event) =>
+                              setForm((prev) => ({
+                                ...prev,
+                                coverageEndTime: event.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="schedule-shift-duration-hours">Duração de cada plantão (h)</Label>
                         <Input
-                          id="schedule-end"
-                          type="date"
-                          value={form.endDate}
+                          id="schedule-shift-duration-hours"
+                          type="number"
+                          min={1}
+                          step={1}
+                          value={form.shiftDurationHours}
                           onChange={(event) =>
                             setForm((prev) => ({
                               ...prev,
-                              endDate: event.target.value,
+                              shiftDurationHours: event.target.value,
+                            }))
+                          }
+                          placeholder="12"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="schedule-professionals-per-shift">Médicos por plantão</Label>
+                        <Input
+                          id="schedule-professionals-per-shift"
+                          type="number"
+                          min={1}
+                          step={1}
+                          value={form.professionalsPerShift}
+                          onChange={(event) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              professionalsPerShift: event.target.value,
+                            }))
+                          }
+                          placeholder="2"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                      <p className="text-foreground text-sm font-medium">Prévia operacional</p>
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        {Number.isInteger(shiftsPerCoveragePeriod) &&
+                        Number.isFinite(doctorsPerCoveragePeriod)
+                          ? form.coverageMode === 'FULL_DAY'
+                            ? `${shiftsPerDay.toFixed(0)} plantão(ões)/dia · ${doctorsPerDay.toFixed(0)} médico(s)/dia`
+                            : `${shiftsPerCoveragePeriod.toFixed(0)} plantão(ões) no período · ${doctorsPerCoveragePeriod.toFixed(0)} médico(s) no período`
+                          : 'Ajuste a cobertura e a duração para gerar uma divisão exata de plantões.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
+                      <div>
+                        <p className="text-foreground text-sm font-medium">Escala sem data final</p>
+                        <p className="text-muted-foreground text-xs">
+                          Mantém a escala aberta até que a gestão feche manualmente.
+                        </p>
+                      </div>
+                      <input
+                        type="checkbox"
+                        checked={form.openEnded}
+                        onChange={(event) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            openEnded: event.target.checked,
+                            endDate: event.target.checked ? '' : prev.endDate,
+                          }))
+                        }
+                        className="border-border text-brand-600 focus:ring-brand-500 h-4 w-4 rounded"
+                      />
+                    </div>
+
+                    <div className={form.openEnded ? 'grid gap-4 md:grid-cols-1' : 'grid gap-4 md:grid-cols-2'}>
+                      <div className="space-y-2">
+                        <Label htmlFor="schedule-start">Data inicial</Label>
+                        <Input
+                          id="schedule-start"
+                          type="date"
+                          value={form.startDate}
+                          onChange={(event) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              startDate: event.target.value,
                             }))
                           }
                           required
                         />
                       </div>
-                    )}
-                  </div>
-                </div>
 
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="schedule-published">Data de publicação</Label>
-                    <Input
-                      id="schedule-published"
-                      type="date"
-                      disabled={!canEditPublishedAt}
-                      value={form.publishedAt}
-                      onChange={(event) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          publishedAt: event.target.value,
-                        }))
-                      }
-                    />
-                    {!canEditPublishedAt && (
-                      <p className="text-muted-foreground text-xs">
-                        A data de publicação é habilitada quando o status é diferente de rascunho.
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                <div className="border-border bg-background rounded-xl border p-4">
-                  <div className="flex items-start justify-between gap-4">
-                    <div>
-                      <p className="text-foreground text-sm font-medium">
-                        Autorização de troca por gestor
-                      </p>
-                      <p className="text-muted-foreground mt-1 text-xs">
-                        Quando ativo, solicitações de troca desta escala exigem validação da gestão.
-                      </p>
-                    </div>
-                    <label className="inline-flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={form.requireSwapApproval}
-                        onChange={(event) =>
-                          setForm((prev) => ({
-                            ...prev,
-                            requireSwapApproval: event.target.checked,
-                          }))
-                        }
-                        className="border-border text-brand-600 focus:ring-brand-500 h-4 w-4 rounded"
-                      />
-                      <span className="text-foreground text-xs font-medium">
-                        {form.requireSwapApproval ? 'Ativa' : 'Desativada'}
-                      </span>
-                    </label>
-                  </div>
-                </div>
-
-                <div className="border-border bg-background rounded-xl border p-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <p className="text-foreground text-sm font-medium">
-                        Geofence do plantão (local exato)
-                      </p>
-                      <p className="text-muted-foreground mt-1 text-xs">
-                        Busque um endereço, arraste o pin no mapa e ajuste o raio sem sair do fluxo.
-                      </p>
-                    </div>
-                    <Badge variant="outline" className="border-brand-200 bg-brand-50 text-brand-800">
-                      {geofencePoint ? `Raio ativo: ${safeGeofenceRadius}m` : 'Sem ponto definido'}
-                    </Badge>
-                  </div>
-
-                  <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(320px,0.95fr)] xl:grid-cols-[minmax(0,1.55fr)_360px]">
-                    <div className="space-y-4">
-                      <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 md:p-5">
-                        <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
-                          <div className="min-w-0 flex-1">
-                            <p className="text-foreground text-sm font-medium">
-                              Buscar ponto da geofence
-                            </p>
-                            <p className="text-muted-foreground mt-1 text-xs">
-                              Pesquise o endereço sem sair do preenchimento da escala.
-                            </p>
-                          </div>
-                          <Badge variant="secondary" className="shrink-0">
-                            Web e iPad
-                          </Badge>
-                        </div>
-
-                        <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_156px]">
-                          <div className="relative min-w-0">
-                            <Search className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
-                            <Input
-                              aria-label="Buscar endereco da geofence"
-                              value={geofenceSearchQuery}
-                              onChange={(event) => setGeofenceSearchQuery(event.target.value)}
-                              onKeyDown={(event) => {
-                                if (event.key === 'Enter') {
-                                  event.preventDefault()
-                                  void runGeofenceSearch()
-                                }
-                              }}
-                              placeholder="Buscar rua, hospital, bairro ou cidade"
-                              className="h-12 bg-background pl-9 text-sm md:text-base"
-                            />
-                          </div>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            className="h-12 w-full gap-2"
-                            onClick={() => void runGeofenceSearch()}
-                            disabled={isSearchingGeofence}
-                          >
-                            {isSearchingGeofence ? (
-                              <>
-                                <Loader2 className="h-4 w-4 animate-spin" />
-                                Buscando...
-                              </>
-                            ) : (
-                              <>
-                                <Search className="h-4 w-4" />
-                                Buscar
-                              </>
-                            )}
-                          </Button>
-                        </div>
-
-                        <p className="text-muted-foreground mt-2 text-xs">
-                          A busca usa OpenStreetMap e prioriza resultados no Brasil.
-                        </p>
-
-                        {geofenceSearchError ? (
-                          <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
-                            {geofenceSearchError}
-                          </div>
-                        ) : null}
-
-                        {geofenceSearchResults.length > 0 ? (
-                          <div className="mt-3 space-y-2">
-                            {geofenceSearchResults.map((result) => {
-                              const resultKey = `${result.lat}-${result.lng}-${result.displayName}`
-
-                              return (
-                                <button
-                                  key={resultKey}
-                                  type="button"
-                                  onClick={() => handleSelectGeocodeResult(result)}
-                                  className="w-full rounded-xl border border-slate-200 bg-background px-3 py-3 text-left transition hover:border-brand-300 hover:bg-brand-50/60"
-                                >
-                                  <p className="text-foreground text-sm font-medium">{result.primaryText}</p>
-                                  <p className="text-muted-foreground mt-1 text-xs">
-                                    {result.secondaryText}
-                                  </p>
-                                </button>
-                              )
-                            })}
-                          </div>
-                        ) : null}
-
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="gap-2"
-                            onClick={handleUseCurrentLocation}
-                            disabled={isLocating}
-                          >
-                            <LocateFixed className="h-4 w-4" />
-                            {isLocating ? 'Capturando...' : 'Usar localização atual'}
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="gap-2"
-                            onClick={handleClearGeofencePoint}
-                            disabled={!geofencePoint}
-                          >
-                            <X className="h-4 w-4" />
-                            Limpar pin
-                          </Button>
-                        </div>
-                      </div>
-
-                      <GeofencePickerMap
-                        point={geofencePoint}
-                        radiusMeters={safeGeofenceRadius}
-                        onPointChange={handleMapPinChange}
-                      />
-
-                      <p className="text-muted-foreground text-xs">
-                        Clique em qualquer ponto do mapa ou arraste o pin para refinar a geofence.
-                      </p>
-                    </div>
-
-                    <div className="space-y-4">
-                      <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
-                        <p className="text-foreground text-sm font-medium">Raio protegido</p>
-                        <p className="text-muted-foreground mt-1 text-xs">
-                          Use presets rápidos e depois ajuste fino pelo slider.
-                        </p>
-
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          {GEOFENCE_RADIUS_PRESETS.map((preset) => (
-                            <button
-                              key={preset}
-                              type="button"
-                              onClick={() => handleGeofenceRadiusChange(String(preset))}
-                              className={cn(
-                                'rounded-full border px-3 py-1.5 text-xs font-medium transition',
-                                safeGeofenceRadius === preset
-                                  ? 'border-brand-300 bg-brand-50 text-brand-800'
-                                  : 'border-slate-200 bg-background text-muted-foreground hover:border-brand-200 hover:text-foreground',
-                              )}
-                            >
-                              {preset}m
-                            </button>
-                          ))}
-                        </div>
-
-                        <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_112px]">
-                          <input
-                            type="range"
-                            min={MIN_GEOFENCE_RADIUS_METERS}
-                            max={MAX_GEOFENCE_RADIUS_METERS}
-                            step={10}
-                            value={safeGeofenceRadius}
-                            onChange={(event) => handleGeofenceRadiusChange(event.target.value)}
-                            className="accent-brand-700 h-10 w-full cursor-pointer"
-                          />
+                      {!form.openEnded && (
+                        <div className="space-y-2">
+                          <Label htmlFor="schedule-end">Data final</Label>
                           <Input
-                            type="number"
-                            min={MIN_GEOFENCE_RADIUS_METERS}
-                            max={MAX_GEOFENCE_RADIUS_METERS}
-                            value={form.geofenceRadiusMeters}
-                            onChange={(event) => handleGeofenceRadiusChange(event.target.value)}
-                            onBlur={() => {
-                              if (!form.geofenceRadiusMeters.trim()) {
-                                setForm((prev) => ({
-                                  ...prev,
-                                  geofenceRadiusMeters: String(DEFAULT_GEOFENCE_RADIUS_METERS),
-                                }))
-                              }
-                            }}
-                            placeholder={String(DEFAULT_GEOFENCE_RADIUS_METERS)}
-                          />
-                        </div>
-
-                        <p className="text-muted-foreground mt-2 text-xs">
-                          Entre {MIN_GEOFENCE_RADIUS_METERS}m e {MAX_GEOFENCE_RADIUS_METERS}m para
-                          equilibrar precisão e tolerância operacional.
-                        </p>
-                      </div>
-
-                      <div className="rounded-2xl border border-slate-200 bg-background p-4 shadow-sm">
-                        <p className="text-foreground text-sm font-medium">Resumo do ponto</p>
-
-                        <div className="mt-4 space-y-3">
-                          <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
-                            <p className="text-muted-foreground text-[11px] uppercase tracking-wide">
-                              Endereço resolvido
-                            </p>
-                            <p className="text-foreground mt-1 text-sm">
-                              {!geofencePoint
-                                ? 'Selecione um ponto no mapa para ver o endereço.'
-                                : isResolvingGeofenceAddress
-                                  ? 'Resolvendo endereço...'
-                                  : resolvedGeofenceAddress?.displayName || 'Endereço ainda não disponível'}
-                            </p>
-                          </div>
-
-                          <div className="grid gap-3 sm:grid-cols-2">
-                            <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
-                              <p className="text-muted-foreground text-[11px] uppercase tracking-wide">
-                                Coordenadas
-                              </p>
-                              <p className="text-foreground mt-1 text-sm">
-                                {geofencePoint
-                                  ? `${geofencePoint.lat.toFixed(6)}, ${geofencePoint.lng.toFixed(6)}`
-                                  : 'Nenhum ponto selecionado'}
-                              </p>
-                            </div>
-
-                            <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
-                              <p className="text-muted-foreground text-[11px] uppercase tracking-wide">
-                                Cobertura estimada
-                              </p>
-                              <p className="text-foreground mt-1 text-sm">
-                                {formatGeofenceCoverage(safeGeofenceRadius)}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="space-y-1.5">
-                            <Label htmlFor="schedule-geofence-label">Etiqueta interna</Label>
-                            <Input
-                              id="schedule-geofence-label"
-                              value={form.geofenceLabel}
-                              onChange={(event) =>
-                                setForm((prev) => ({ ...prev, geofenceLabel: event.target.value }))
-                              }
-                              placeholder="UTI Adulto · Bloco A"
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
-                        <label className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="text-foreground text-sm font-medium">
-                              Permitir check-in automático
-                            </p>
-                            <p className="text-muted-foreground mt-0.5 text-xs">
-                              Quando o médico autorizar no app, o sistema registra check-in ao entrar
-                              na geofence durante a janela do plantão.
-                            </p>
-                          </div>
-                          <input
-                            type="checkbox"
-                            checked={form.geofenceAutoCheckInEnabled}
+                            id="schedule-end"
+                            type="date"
+                            value={form.endDate}
                             onChange={(event) =>
                               setForm((prev) => ({
                                 ...prev,
-                                geofenceAutoCheckInEnabled: event.target.checked,
+                                endDate: event.target.value,
                               }))
                             }
-                            className="border-border text-brand-600 focus:ring-brand-500 mt-0.5 h-4 w-4 rounded"
+                            required
                           />
-                        </label>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label htmlFor="schedule-published">Data de publicação</Label>
+                      <Input
+                        id="schedule-published"
+                        type="date"
+                        disabled={!canEditPublishedAt}
+                        value={form.publishedAt}
+                        onChange={(event) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            publishedAt: event.target.value,
+                          }))
+                        }
+                      />
+                      {!canEditPublishedAt && (
+                        <p className="text-muted-foreground text-xs">
+                          A data de publicação é habilitada quando o status é diferente de rascunho.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="border-border bg-background rounded-xl border p-4">
+                    <div className="flex items-start justify-between gap-4">
+                      <div>
+                        <p className="text-foreground text-sm font-medium">
+                          Autorização de troca por gestor
+                        </p>
+                        <p className="text-muted-foreground mt-1 text-xs">
+                          Quando ativo, solicitações de troca desta escala exigem validação da gestão.
+                        </p>
                       </div>
+                      <label className="inline-flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={form.requireSwapApproval}
+                          onChange={(event) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              requireSwapApproval: event.target.checked,
+                            }))
+                          }
+                          className="border-border text-brand-600 focus:ring-brand-500 h-4 w-4 rounded"
+                        />
+                        <span className="text-foreground text-xs font-medium">
+                          {form.requireSwapApproval ? 'Ativa' : 'Desativada'}
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+                    <Button type="button" variant="outline" onClick={handleReset}>
+                      {isCreateMode ? 'Limpar' : 'Desfazer alterações'}
+                    </Button>
+                    <Button type="submit" className="gap-2">
+                      {isCreateMode ? (
+                        <FilePlus2 className="h-4 w-4" />
+                      ) : (
+                        <Save className="h-4 w-4" />
+                      )}
+                      {isCreateMode ? 'Criar escala' : 'Salvar alterações'}
+                    </Button>
+                  </div>
+                </div>
+              </form>
+            )}
+
+            {/* ═══ TAB: Geofence ═══ */}
+            {activeTab === 'geofence' && (
+              <form
+                onSubmit={handleSave}
+                className="border-border bg-card shadow-card rounded-2xl border p-6"
+              >
+                <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-foreground text-xl font-bold">
+                      Geofence do plantão
+                    </h2>
+                    <p className="text-muted-foreground text-sm">
+                      Busque um endereço, arraste o pin no mapa e ajuste o raio sem sair do fluxo.
+                    </p>
+                  </div>
+                  <Badge variant="outline" className="border-brand-200 bg-brand-50 text-brand-800">
+                    {geofencePoint ? `Raio ativo: ${safeGeofenceRadius}m` : 'Sem ponto definido'}
+                  </Badge>
+                </div>
+
+                <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(300px,0.95fr)] xl:grid-cols-[minmax(0,1.55fr)_340px]">
+                  <div className="space-y-4">
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4 md:p-5">
+                      <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0 flex-1">
+                          <p className="text-foreground text-sm font-medium">
+                            Buscar ponto da geofence
+                          </p>
+                          <p className="text-muted-foreground mt-1 text-xs">
+                            Pesquise o endereço sem sair do preenchimento da escala.
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_156px]">
+                        <div className="relative min-w-0">
+                          <Search className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
+                          <Input
+                            aria-label="Buscar endereco da geofence"
+                            value={geofenceSearchQuery}
+                            onChange={(event) => setGeofenceSearchQuery(event.target.value)}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Enter') {
+                                event.preventDefault()
+                                void runGeofenceSearch()
+                              }
+                            }}
+                            placeholder="Buscar rua, hospital, bairro ou cidade"
+                            className="h-12 bg-background pl-9 text-sm md:text-base"
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          className="h-12 w-full gap-2"
+                          onClick={() => void runGeofenceSearch()}
+                          disabled={isSearchingGeofence}
+                        >
+                          {isSearchingGeofence ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              Buscando...
+                            </>
+                          ) : (
+                            <>
+                              <Search className="h-4 w-4" />
+                              Buscar
+                            </>
+                          )}
+                        </Button>
+                      </div>
+
+                      <p className="text-muted-foreground mt-2 text-xs">
+                        A busca usa OpenStreetMap e prioriza resultados no Brasil.
+                      </p>
+
+                      {geofenceSearchError ? (
+                        <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700">
+                          {geofenceSearchError}
+                        </div>
+                      ) : null}
+
+                      {geofenceSearchResults.length > 0 ? (
+                        <div className="mt-3 space-y-2">
+                          {geofenceSearchResults.map((result) => {
+                            const resultKey = `${result.lat}-${result.lng}-${result.displayName}`
+
+                            return (
+                              <button
+                                key={resultKey}
+                                type="button"
+                                onClick={() => handleSelectGeocodeResult(result)}
+                                className="w-full rounded-xl border border-slate-200 bg-background px-3 py-3 text-left transition hover:border-brand-300 hover:bg-brand-50/60"
+                              >
+                                <p className="text-foreground text-sm font-medium">{result.primaryText}</p>
+                                <p className="text-muted-foreground mt-1 text-xs">
+                                  {result.secondaryText}
+                                </p>
+                              </button>
+                            )
+                          })}
+                        </div>
+                      ) : null}
+
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="gap-2"
+                          onClick={handleUseCurrentLocation}
+                          disabled={isLocating}
+                        >
+                          <LocateFixed className="h-4 w-4" />
+                          {isLocating ? 'Capturando...' : 'Usar localização atual'}
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="gap-2"
+                          onClick={handleClearGeofencePoint}
+                          disabled={!geofencePoint}
+                        >
+                          <X className="h-4 w-4" />
+                          Limpar pin
+                        </Button>
+                      </div>
+                    </div>
+
+                    <GeofencePickerMap
+                      point={geofencePoint}
+                      radiusMeters={safeGeofenceRadius}
+                      onPointChange={handleMapPinChange}
+                    />
+
+                    <p className="text-muted-foreground text-xs">
+                      Clique em qualquer ponto do mapa ou arraste o pin para refinar a geofence.
+                    </p>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50/80 p-4">
+                      <p className="text-foreground text-sm font-medium">Raio protegido</p>
+                      <p className="text-muted-foreground mt-1 text-xs">
+                        Use presets rápidos e depois ajuste fino pelo slider.
+                      </p>
+
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {GEOFENCE_RADIUS_PRESETS.map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => handleGeofenceRadiusChange(String(preset))}
+                            className={cn(
+                              'rounded-full border px-3 py-1.5 text-xs font-medium transition',
+                              safeGeofenceRadius === preset
+                                ? 'border-brand-300 bg-brand-50 text-brand-800'
+                                : 'border-slate-200 bg-background text-muted-foreground hover:border-brand-200 hover:text-foreground',
+                            )}
+                          >
+                            {preset}m
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="mt-4 grid gap-3 sm:grid-cols-[minmax(0,1fr)_112px]">
+                        <input
+                          type="range"
+                          min={MIN_GEOFENCE_RADIUS_METERS}
+                          max={MAX_GEOFENCE_RADIUS_METERS}
+                          step={10}
+                          value={safeGeofenceRadius}
+                          onChange={(event) => handleGeofenceRadiusChange(event.target.value)}
+                          className="accent-brand-700 h-10 w-full cursor-pointer"
+                        />
+                        <Input
+                          type="number"
+                          min={MIN_GEOFENCE_RADIUS_METERS}
+                          max={MAX_GEOFENCE_RADIUS_METERS}
+                          value={form.geofenceRadiusMeters}
+                          onChange={(event) => handleGeofenceRadiusChange(event.target.value)}
+                          onBlur={() => {
+                            if (!form.geofenceRadiusMeters.trim()) {
+                              setForm((prev) => ({
+                                ...prev,
+                                geofenceRadiusMeters: String(DEFAULT_GEOFENCE_RADIUS_METERS),
+                              }))
+                            }
+                          }}
+                          placeholder={String(DEFAULT_GEOFENCE_RADIUS_METERS)}
+                        />
+                      </div>
+
+                      <p className="text-muted-foreground mt-2 text-xs">
+                        Entre {MIN_GEOFENCE_RADIUS_METERS}m e {MAX_GEOFENCE_RADIUS_METERS}m para
+                        equilibrar precisão e tolerância operacional.
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-background p-4 shadow-sm">
+                      <p className="text-foreground text-sm font-medium">Resumo do ponto</p>
+
+                      <div className="mt-4 space-y-3">
+                        <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+                          <p className="text-muted-foreground text-[11px] uppercase tracking-wide">
+                            Endereço resolvido
+                          </p>
+                          <p className="text-foreground mt-1 text-sm">
+                            {!geofencePoint
+                              ? 'Selecione um ponto no mapa para ver o endereço.'
+                              : isResolvingGeofenceAddress
+                                ? 'Resolvendo endereço...'
+                                : resolvedGeofenceAddress?.displayName || 'Endereço ainda não disponível'}
+                          </p>
+                        </div>
+
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+                            <p className="text-muted-foreground text-[11px] uppercase tracking-wide">
+                              Coordenadas
+                            </p>
+                            <p className="text-foreground mt-1 text-sm">
+                              {geofencePoint
+                                ? `${geofencePoint.lat.toFixed(6)}, ${geofencePoint.lng.toFixed(6)}`
+                                : 'Nenhum ponto selecionado'}
+                            </p>
+                          </div>
+
+                          <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-2">
+                            <p className="text-muted-foreground text-[11px] uppercase tracking-wide">
+                              Cobertura estimada
+                            </p>
+                            <p className="text-foreground mt-1 text-sm">
+                              {formatGeofenceCoverage(safeGeofenceRadius)}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="space-y-1.5">
+                          <Label htmlFor="schedule-geofence-label">Etiqueta interna</Label>
+                          <Input
+                            id="schedule-geofence-label"
+                            value={form.geofenceLabel}
+                            onChange={(event) =>
+                              setForm((prev) => ({ ...prev, geofenceLabel: event.target.value }))
+                            }
+                            placeholder="UTI Adulto · Bloco A"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+                      <label className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-foreground text-sm font-medium">
+                            Permitir check-in automático
+                          </p>
+                          <p className="text-muted-foreground mt-0.5 text-xs">
+                            Quando o médico autorizar no app, o sistema registra check-in ao entrar
+                            na geofence durante a janela do plantão.
+                          </p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={form.geofenceAutoCheckInEnabled}
+                          onChange={(event) =>
+                            setForm((prev) => ({
+                              ...prev,
+                              geofenceAutoCheckInEnabled: event.target.checked,
+                            }))
+                          }
+                          className="border-border text-brand-600 focus:ring-brand-500 mt-0.5 h-4 w-4 rounded"
+                        />
+                      </label>
                     </div>
                   </div>
                 </div>
 
-                {errorMessage && (
-                  <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                    <span>{errorMessage}</span>
-                  </div>
-                )}
-
-                {successMessage && (
-                  <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-700">
-                    {successMessage}
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+                <div className="mt-5 flex flex-wrap items-center justify-end gap-2">
                   <Button type="button" variant="outline" onClick={handleReset}>
                     {isCreateMode ? 'Limpar' : 'Desfazer alterações'}
                   </Button>
                   <Button type="submit" className="gap-2">
-                    {isCreateMode ? (
-                      <FilePlus2 className="h-4 w-4" />
-                    ) : (
-                      <Save className="h-4 w-4" />
-                    )}
-                    {isCreateMode ? 'Criar escala' : 'Salvar alterações'}
+                    <Save className="h-4 w-4" />
+                    Salvar alterações
                   </Button>
                 </div>
-              </div>
-            </form>
+              </form>
+            )}
 
-            <section className="border-border bg-card shadow-card rounded-2xl border p-6">
-              <div className="mb-4 flex items-center justify-between gap-3">
-                <div>
-                  <h2 className="font-display text-foreground text-lg font-bold">
-                    Turnos extras por data
-                  </h2>
-                  <p className="text-muted-foreground text-sm">
-                    Adicione reforços pontuais (ex.: carnaval, eventos, sobrecarga inesperada).
-                  </p>
-                </div>
-                <Badge variant="outline" className="text-[11px]">
-                  Datas especiais
-                </Badge>
-              </div>
-
-              {isCreateMode ? (
-                <div className="border-border bg-background text-muted-foreground rounded-xl border border-dashed px-4 py-5 text-sm">
-                  Salve a escala para habilitar o cadastro de turnos extras.
-                </div>
-              ) : (
-                <>
-                  <div className="grid gap-3 md:grid-cols-5">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="extra-date">Data</Label>
-                      <Input
-                        id="extra-date"
-                        type="date"
-                        value={extraShiftForm.date}
-                        onChange={(event) =>
-                          setExtraShiftForm((prev) => ({ ...prev, date: event.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="extra-start">Início</Label>
-                      <Input
-                        id="extra-start"
-                        type="time"
-                        value={extraShiftForm.startTime}
-                        onChange={(event) =>
-                          setExtraShiftForm((prev) => ({ ...prev, startTime: event.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="extra-end">Fim</Label>
-                      <Input
-                        id="extra-end"
-                        type="time"
-                        value={extraShiftForm.endTime}
-                        onChange={(event) =>
-                          setExtraShiftForm((prev) => ({ ...prev, endTime: event.target.value }))
-                        }
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="extra-required">Qtd. médicos</Label>
-                      <Input
-                        id="extra-required"
-                        type="number"
-                        min={1}
-                        value={extraShiftForm.requiredCount}
-                        onChange={(event) =>
-                          setExtraShiftForm((prev) => ({
-                            ...prev,
-                            requiredCount: Number(event.target.value),
-                          }))
-                        }
-                      />
-                    </div>
-                    <div className="flex items-end">
-                      <Button type="button" onClick={handleAddExtraShift} className="w-full gap-2">
-                        <Plus className="h-4 w-4" />
-                        Adicionar
-                      </Button>
-                    </div>
+            {/* ═══ TAB: Turnos Extras ═══ */}
+            {activeTab === 'extras' && (
+              <section className="border-border bg-card shadow-card rounded-2xl border p-6">
+                <div className="mb-4 flex items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-display text-foreground text-lg font-bold">
+                      Turnos extras por data
+                    </h2>
+                    <p className="text-muted-foreground text-sm">
+                      Adicione reforços pontuais (ex.: carnaval, eventos, sobrecarga inesperada).
+                    </p>
                   </div>
+                  <Badge variant="outline" className="text-[11px]">
+                    Datas especiais
+                  </Badge>
+                </div>
 
-                  <div className="mt-3 space-y-1.5">
-                    <Label htmlFor="extra-notes">Observações do turno extra</Label>
-                    <Input
-                      id="extra-notes"
-                      value={extraShiftForm.notes}
-                      onChange={(event) =>
-                        setExtraShiftForm((prev) => ({ ...prev, notes: event.target.value }))
-                      }
-                      placeholder="Motivo, detalhes do reforço e cobertura esperada."
-                    />
+                {isCreateMode ? (
+                  <div className="border-border bg-background text-muted-foreground rounded-xl border border-dashed px-4 py-5 text-sm">
+                    Salve a escala para habilitar o cadastro de turnos extras.
                   </div>
-
-                  <div className="mt-4 space-y-2">
-                    {schedule?.extraShifts.length ? (
-                      schedule.extraShifts.map((extraShift) => (
-                        <article
-                          key={extraShift.id}
-                          className="border-border bg-background flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3"
-                        >
-                          <div className="min-w-0">
-                            <p className="text-foreground text-sm font-medium">
-                              {formatDate(extraShift.date)} · {extraShift.startTime} às{' '}
-                              {extraShift.endTime}
-                            </p>
-                            <p className="text-muted-foreground text-xs">
-                              {extraShift.requiredCount} médico(s) ·{' '}
-                              {locationNameById.get(extraShift.locationId) || 'Local não informado'}
-                            </p>
-                            {extraShift.notes && (
-                              <p className="text-muted-foreground mt-0.5 text-xs">
-                                {extraShift.notes}
-                              </p>
-                            )}
-                          </div>
-
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="h-8 gap-1.5 text-xs"
-                            onClick={() => handleRemoveExtraShift(extraShift.id)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Remover
-                          </Button>
-                        </article>
-                      ))
-                    ) : (
-                      <div className="border-border bg-background text-muted-foreground rounded-xl border border-dashed px-4 py-5 text-sm">
-                        Nenhum turno extra cadastrado para esta escala.
+                ) : (
+                  <>
+                    <div className="grid gap-3 md:grid-cols-5">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="extra-date">Data</Label>
+                        <Input
+                          id="extra-date"
+                          type="date"
+                          value={extraShiftForm.date}
+                          onChange={(event) =>
+                            setExtraShiftForm((prev) => ({ ...prev, date: event.target.value }))
+                          }
+                        />
                       </div>
-                    )}
-                  </div>
-                </>
-              )}
-            </section>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="extra-start">Início</Label>
+                        <Input
+                          id="extra-start"
+                          type="time"
+                          value={extraShiftForm.startTime}
+                          onChange={(event) =>
+                            setExtraShiftForm((prev) => ({ ...prev, startTime: event.target.value }))
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="extra-end">Fim</Label>
+                        <Input
+                          id="extra-end"
+                          type="time"
+                          value={extraShiftForm.endTime}
+                          onChange={(event) =>
+                            setExtraShiftForm((prev) => ({ ...prev, endTime: event.target.value }))
+                          }
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="extra-required">Qtd. médicos</Label>
+                        <Input
+                          id="extra-required"
+                          type="number"
+                          min={1}
+                          value={extraShiftForm.requiredCount}
+                          onChange={(event) =>
+                            setExtraShiftForm((prev) => ({
+                              ...prev,
+                              requiredCount: Number(event.target.value),
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="flex items-end">
+                        <Button type="button" onClick={handleAddExtraShift} className="w-full gap-2">
+                          <Plus className="h-4 w-4" />
+                          Adicionar
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="mt-3 space-y-1.5">
+                      <Label htmlFor="extra-notes">Observações do turno extra</Label>
+                      <Input
+                        id="extra-notes"
+                        value={extraShiftForm.notes}
+                        onChange={(event) =>
+                          setExtraShiftForm((prev) => ({ ...prev, notes: event.target.value }))
+                        }
+                        placeholder="Motivo, detalhes do reforço e cobertura esperada."
+                      />
+                    </div>
+
+                    <div className="mt-4 space-y-2">
+                      {schedule?.extraShifts.length ? (
+                        schedule.extraShifts.map((extraShift) => (
+                          <article
+                            key={extraShift.id}
+                            className="border-border bg-background flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3"
+                          >
+                            <div className="min-w-0">
+                              <p className="text-foreground text-sm font-medium">
+                                {formatDate(extraShift.date)} · {extraShift.startTime} às{' '}
+                                {extraShift.endTime}
+                              </p>
+                              <p className="text-muted-foreground text-xs">
+                                {extraShift.requiredCount} médico(s) ·{' '}
+                                {locationNameById.get(extraShift.locationId) || 'Local não informado'}
+                              </p>
+                              {extraShift.notes && (
+                                <p className="text-muted-foreground mt-0.5 text-xs">
+                                  {extraShift.notes}
+                                </p>
+                              )}
+                            </div>
+
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="h-8 gap-1.5 text-xs"
+                              onClick={() => handleRemoveExtraShift(extraShift.id)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Remover
+                            </Button>
+                          </article>
+                        ))
+                      ) : (
+                        <div className="border-border bg-background text-muted-foreground rounded-xl border border-dashed px-4 py-5 text-sm">
+                          Nenhum turno extra cadastrado para esta escala.
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </section>
+            )}
           </div>
 
+          {/* Sidebar (always visible) */}
           <aside className="space-y-4">
             <div className="border-border bg-card shadow-card rounded-2xl border p-5">
               <h3 className="font-display text-foreground text-base font-semibold">
