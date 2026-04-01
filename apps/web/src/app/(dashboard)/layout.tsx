@@ -130,10 +130,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 variant="ghost"
                 size="icon"
                 className="h-8 w-8"
-                onClick={() => router.push('/settings')}
+                onClick={() => router.push('/institution')}
               >
                 <Settings className="h-4 w-4" />
-                <span className="sr-only">Configurações</span>
+                <span className="sr-only">Instituição</span>
               </Button>
               <Button
                 variant="ghost"

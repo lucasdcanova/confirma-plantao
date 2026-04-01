@@ -104,13 +104,13 @@ export function Header({ title, subtitle }: HeaderProps) {
             </Button>
 
             <Button
-              variant={pathname === '/settings' ? 'default' : 'ghost'}
+              variant={pathname === '/institution' ? 'default' : 'ghost'}
               size="icon"
               className="h-10 w-10 rounded-xl"
-              onClick={() => router.push('/settings')}
+              onClick={() => router.push('/institution')}
             >
               <Settings className="h-4 w-4" />
-              <span className="sr-only">Configurações</span>
+              <span className="sr-only">Instituição</span>
             </Button>
 
             <Button

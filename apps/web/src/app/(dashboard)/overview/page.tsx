@@ -177,24 +177,24 @@ export default function OverviewPage() {
 
               {statsLoading ? (
                 <div className="space-y-3">
-                  <Skeleton className="h-4 w-full" />
+                  <Skeleton className="h-3 w-full rounded-full" />
                   <Skeleton className="h-4 w-2/3" />
-                  <Skeleton className="h-4 w-1/2" />
                 </div>
               ) : (
-                <div className="space-y-3 text-sm">
-                  <div className="rounded-xl border border-border bg-background p-3">
-                    <p className="text-muted-foreground text-xs uppercase tracking-wide">Vagas preenchidas</p>
-                    <p className="text-foreground mt-1 text-lg font-semibold">{stats?.filledSlots ?? 0}</p>
+                <div className="space-y-2.5">
+                  <div className="bg-muted h-3 overflow-hidden rounded-full">
+                    <div
+                      className="bg-brand-500 h-full rounded-full transition-all"
+                      style={{ width: `${stats?.occupancyRate ?? 0}%` }}
+                    />
                   </div>
-                  <div className="rounded-xl border border-border bg-background p-3">
-                    <p className="text-muted-foreground text-xs uppercase tracking-wide">Vagas em aberto</p>
-                    <p className="text-foreground mt-1 text-lg font-semibold">{stats?.openSlots ?? 0}</p>
-                  </div>
-                  <div className="rounded-xl border border-border bg-background p-3">
-                    <p className="text-muted-foreground text-xs uppercase tracking-wide">Total de vagas</p>
-                    <p className="text-foreground mt-1 text-lg font-semibold">{stats?.totalSlots ?? 0}</p>
-                  </div>
+                  <p className="text-muted-foreground text-sm">
+                    <span className="text-foreground font-semibold">{stats?.filledSlots ?? 0}</span> preenchidas
+                    {' · '}
+                    <span className="text-foreground font-semibold">{stats?.openSlots ?? 0}</span> em aberto
+                    {' · '}
+                    <span className="text-foreground font-semibold">{stats?.totalSlots ?? 0}</span> total
+                  </p>
                 </div>
               )}
             </article>

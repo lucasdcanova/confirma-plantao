@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
+import { useQuery } from '@tanstack/react-query'
 import {
+  Bell,
   Building2,
   Camera,
   Check,
@@ -16,6 +18,8 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
+import { PageTransition } from '@/components/shared/page-transition'
+import { AnimatedTabs, TabContent } from '@/components/ui/animated-tabs'
 import { OrgAvatar } from '@/components/ui/org-avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -72,10 +76,30 @@ function FieldGroup({
   )
 }
 
+const INSTITUTION_TABS = [
+  { id: 'org', label: 'Organização', icon: Building2 },
+  { id: 'gestores', label: 'Gestores', icon: Shield },
+  { id: 'notificacoes', label: 'Notificações', icon: Bell },
+  { id: 'acesso', label: 'Acesso', icon: Shield },
+] as const
+
+function EmptySection({ icon: Icon, message }: { icon: React.ElementType; message: string }) {
+  return (
+    <div className="mt-6 flex flex-col items-center gap-2 py-8 text-center">
+      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-muted">
+        <Icon className="h-4 w-4 text-muted-foreground" />
+      </div>
+      <p className="text-sm text-muted-foreground">{message}</p>
+    </div>
+  )
+}
+
 export default function InstitutionPage() {
   const { user, accessToken } = useAuthStore()
+  const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
   const institutionStore = useInstitutionStore()
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const [activeTab, setActiveTab] = useState<string>('org')
 
   const [organizationId, setOrganizationId] = useState<string>('')
   const [isLoading, setIsLoading] = useState(true)
@@ -302,289 +326,340 @@ export default function InstitutionPage() {
     }
   }
 
+  const { data: settingsUsers } = useQuery({
+    queryKey: ['settings-users'],
+    enabled: isAuthenticated && Boolean(accessToken),
+    queryFn: async () => {
+      const api = getApiClient()
+      const response = await api.get('users', { searchParams: { limit: 100 } }).json<{ data: UserRow[] }>()
+      return response.data
+    },
+  })
+
+  const settingsManagerCount = settingsUsers?.filter((u) => u.isActive && (u.role === 'ADMIN' || u.role === 'MANAGER')).length ?? 0
+  const settingsProfessionalCount = settingsUsers?.filter((u) => u.isActive && u.role === 'PROFESSIONAL').length ?? 0
+
   return (
     <>
-      <Header title="Instituição" subtitle="Perfil e gestão da sua organização" />
+      <Header title="Instituição" subtitle="Perfil, gestão e configurações da organização" />
 
-      <div className="space-y-6 p-4 sm:p-6 max-w-3xl mx-auto">
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-          className="card-base p-6"
-        >
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-            <div className="relative group">
-              <OrgAvatar name={form.name || institutionStore.name} logoUrl={institutionStore.logoUrl} size="lg" />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className={cn(
-                  'absolute inset-0 flex items-center justify-center rounded-2xl',
-                  'bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity',
-                  'cursor-pointer',
-                )}
-                aria-label="Alterar foto da instituição"
-              >
-                {isUploadingLogo ? <Check className="h-6 w-6 text-white" /> : <Camera className="h-6 w-6 text-white" />}
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/png,image/jpeg,image/webp"
-                className="hidden"
-                onChange={(event) => void handleLogoChange(event)}
-              />
-            </div>
+      <PageTransition>
+        <div className="space-y-5 p-4 sm:p-6 max-w-3xl mx-auto">
+          <AnimatedTabs
+            tabs={[...INSTITUTION_TABS]}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            layoutId="institution-tab"
+          />
 
-            <div className="flex-1 min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-display text-xl font-bold text-foreground truncate">
-                  {form.name || 'Instituição'}
-                </h2>
-                <Badge className="border-brand-200 bg-brand-50 text-brand-800 text-[11px]">
-                  {organizationId ? 'Conectado ao backend' : 'Carregando'}
-                </Badge>
-              </div>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="mt-2 inline-flex items-center gap-1.5 text-xs text-brand-600 hover:text-brand-700 font-medium transition-colors"
-                disabled={isUploadingLogo}
-              >
-                <Camera className="h-3.5 w-3.5" />
-                {institutionStore.logoUrl ? 'Alterar foto' : 'Adicionar foto da instituição'}
-              </button>
-              {institutionStore.logoUrl && (
-                <button
-                  type="button"
-                  onClick={() => void handleRemoveLogo()}
-                  className="ml-3 mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-status-urgent transition-colors"
-                  disabled={isSaving}
-                >
-                  <X className="h-3 w-3" />
-                  Remover foto
-                </button>
-              )}
-            </div>
-          </div>
-        </motion.section>
+          <TabContent activeTab={activeTab}>
+            {/* ═══ TAB: Organização ═══ */}
+            {activeTab === 'org' && (
+              <div className="space-y-5">
+                <section className="card-base p-6">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
+                    <div className="relative group">
+                      <OrgAvatar name={form.name || institutionStore.name} logoUrl={institutionStore.logoUrl} size="lg" />
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className={cn(
+                          'absolute inset-0 flex items-center justify-center rounded-2xl',
+                          'bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity',
+                          'cursor-pointer',
+                        )}
+                        aria-label="Alterar foto da instituição"
+                      >
+                        {isUploadingLogo ? <Check className="h-6 w-6 text-white" /> : <Camera className="h-6 w-6 text-white" />}
+                      </button>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        className="hidden"
+                        onChange={(event) => void handleLogoChange(event)}
+                      />
+                    </div>
 
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 28, delay: 0.06 }}
-          className="card-base p-6"
-        >
-          <div className="flex items-center gap-2 mb-5">
-            <Building2 className="h-4 w-4 text-muted-foreground" />
-            <h3 className="font-display text-base font-semibold text-foreground">Informações da instituição</h3>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="sm:col-span-2">
-              <FieldGroup label="Nome oficial" icon={Building2}>
-                <Input
-                  value={form.name}
-                  onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                  placeholder="Hospital São Gabriel"
-                  disabled={isLoading}
-                />
-              </FieldGroup>
-            </div>
-
-            <FieldGroup label="CNPJ" icon={Building2}>
-              <Input
-                value={form.cnpj}
-                onChange={(e) => setForm((f) => ({ ...f, cnpj: e.target.value }))}
-                placeholder="00.000.000/0001-00"
-                disabled={isLoading}
-              />
-            </FieldGroup>
-
-            <FieldGroup label="Telefone" icon={Phone}>
-              <Input
-                value={form.phone}
-                onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                placeholder="(11) 3456-7890"
-                disabled={isLoading}
-              />
-            </FieldGroup>
-
-            <div className="sm:col-span-2 rounded-xl border border-dashed border-border bg-background px-3 py-3 text-xs text-muted-foreground">
-              Campos extras como endereço, site e cidade serão exibidos assim que o backend tiver suporte dedicado para esses atributos.
-            </div>
-          </div>
-
-          <div className="mt-6 flex justify-end">
-            <Button onClick={() => void handleSave()} className="gap-2 min-w-[120px]" disabled={isSaving || isLoading}>
-              {saved ? (
-                <>
-                  <Check className="h-4 w-4" />
-                  Salvo!
-                </>
-              ) : isSaving ? (
-                'Salvando...'
-              ) : (
-                'Salvar alterações'
-              )}
-            </Button>
-          </div>
-        </motion.section>
-
-        <motion.section
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ type: 'spring', stiffness: 300, damping: 28, delay: 0.12 }}
-          className="card-base p-6"
-        >
-          <div className="flex items-center justify-between mb-5">
-            <div className="flex items-center gap-2">
-              <Shield className="h-4 w-4 text-muted-foreground" />
-              <h3 className="font-display text-base font-semibold text-foreground">
-                Gestores ({managerList.length})
-              </h3>
-            </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setShowAddManager(true)
-                setManagerError('')
-              }}
-              className="gap-1.5"
-            >
-              <UserPlus className="h-3.5 w-3.5" />
-              Adicionar gestor
-            </Button>
-          </div>
-
-          {showAddManager && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="mb-4 rounded-xl border border-brand-200/60 bg-brand-50/40 p-4 space-y-3"
-            >
-              <p className="text-xs font-semibold text-brand-800 uppercase tracking-wide">Novo gestor</p>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Nome completo</Label>
-                  <Input
-                    value={managerForm.name}
-                    onChange={(e) => setManagerForm((f) => ({ ...f, name: e.target.value }))}
-                    placeholder="Dra. Fernanda Lima"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">E-mail</Label>
-                  <Input
-                    type="email"
-                    value={managerForm.email}
-                    onChange={(e) => setManagerForm((f) => ({ ...f, email: e.target.value }))}
-                    placeholder="gestor@hospital.com.br"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <Label className="text-xs text-muted-foreground">Nível de acesso</Label>
-                <div className="flex gap-2">
-                  {(['MANAGER', 'ADMIN'] as const).map((role) => (
-                    <button
-                      key={role}
-                      type="button"
-                      onClick={() => setManagerForm((f) => ({ ...f, role }))}
-                      className={cn(
-                        'px-3 py-1.5 rounded-lg text-xs font-medium border transition-all',
-                        managerForm.role === role
-                          ? 'bg-brand-600 text-white border-brand-600'
-                          : 'bg-background text-muted-foreground border-border hover:border-brand-300',
+                    <div className="flex-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="font-display text-xl font-bold text-foreground truncate">
+                          {form.name || 'Instituição'}
+                        </h2>
+                        <Badge className="border-brand-200 bg-brand-50 text-brand-800 text-[11px]">
+                          {organizationId ? 'Conectado ao backend' : 'Carregando'}
+                        </Badge>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="mt-2 inline-flex items-center gap-1.5 text-xs text-brand-600 hover:text-brand-700 font-medium transition-colors"
+                        disabled={isUploadingLogo}
+                      >
+                        <Camera className="h-3.5 w-3.5" />
+                        {institutionStore.logoUrl ? 'Alterar foto' : 'Adicionar foto da instituição'}
+                      </button>
+                      {institutionStore.logoUrl && (
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveLogo()}
+                          className="ml-3 mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-status-urgent transition-colors"
+                          disabled={isSaving}
+                        >
+                          <X className="h-3 w-3" />
+                          Remover foto
+                        </button>
                       )}
+                    </div>
+                  </div>
+                </section>
+
+                <section className="card-base p-6">
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <FieldGroup label="Nome oficial" icon={Building2}>
+                        <Input
+                          value={form.name}
+                          onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                          placeholder="Hospital São Gabriel"
+                          disabled={isLoading}
+                        />
+                      </FieldGroup>
+                    </div>
+
+                    <FieldGroup label="CNPJ" icon={Building2}>
+                      <Input
+                        value={form.cnpj}
+                        onChange={(e) => setForm((f) => ({ ...f, cnpj: e.target.value }))}
+                        placeholder="00.000.000/0001-00"
+                        disabled={isLoading}
+                      />
+                    </FieldGroup>
+
+                    <FieldGroup label="Telefone" icon={Phone}>
+                      <Input
+                        value={form.phone}
+                        onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                        placeholder="(11) 3456-7890"
+                        disabled={isLoading}
+                      />
+                    </FieldGroup>
+                  </div>
+
+                  <div className="mt-6 flex justify-end">
+                    <Button onClick={() => void handleSave()} className="gap-2 min-w-[120px]" disabled={isSaving || isLoading}>
+                      {saved ? (
+                        <>
+                          <Check className="h-4 w-4" />
+                          Salvo!
+                        </>
+                      ) : isSaving ? (
+                        'Salvando...'
+                      ) : (
+                        'Salvar alterações'
+                      )}
+                    </Button>
+                  </div>
+                </section>
+              </div>
+            )}
+
+            {/* ═══ TAB: Gestores ═══ */}
+            {activeTab === 'gestores' && (
+              <section className="card-base p-6">
+                <div className="flex items-center justify-between mb-5">
+                  <h3 className="font-display text-base font-semibold text-foreground">
+                    Gestores ({managerList.length})
+                  </h3>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setShowAddManager(true)
+                      setManagerError('')
+                    }}
+                    className="gap-1.5"
+                  >
+                    <UserPlus className="h-3.5 w-3.5" />
+                    Adicionar gestor
+                  </Button>
+                </div>
+
+                {showAddManager && (
+                  <motion.div
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    className="mb-4 rounded-xl border border-brand-200/60 bg-brand-50/40 p-4 space-y-3"
+                  >
+                    <p className="text-xs font-semibold text-brand-800 uppercase tracking-wide">Novo gestor</p>
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <Label className="text-xs text-muted-foreground">Nome completo</Label>
+                        <Input
+                          value={managerForm.name}
+                          onChange={(e) => setManagerForm((f) => ({ ...f, name: e.target.value }))}
+                          placeholder="Dra. Fernanda Lima"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs text-muted-foreground">E-mail</Label>
+                        <Input
+                          type="email"
+                          value={managerForm.email}
+                          onChange={(e) => setManagerForm((f) => ({ ...f, email: e.target.value }))}
+                          placeholder="gestor@hospital.com.br"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-1">
+                      <Label className="text-xs text-muted-foreground">Nível de acesso</Label>
+                      <div className="flex gap-2">
+                        {(['MANAGER', 'ADMIN'] as const).map((role) => (
+                          <button
+                            key={role}
+                            type="button"
+                            onClick={() => setManagerForm((f) => ({ ...f, role }))}
+                            className={cn(
+                              'px-3 py-1.5 rounded-lg text-xs font-medium border transition-all',
+                              managerForm.role === role
+                                ? 'bg-brand-600 text-white border-brand-600'
+                                : 'bg-background text-muted-foreground border-border hover:border-brand-300',
+                            )}
+                          >
+                            {role === 'ADMIN' ? 'Administrador' : 'Gestor'}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {managerError && <p className="text-xs text-status-urgent">{managerError}</p>}
+
+                    <div className="flex gap-2 pt-1">
+                      <Button size="sm" onClick={() => void handleAddManager()} className="gap-1.5" disabled={isInvitingManager}>
+                        <Plus className="h-3.5 w-3.5" />
+                        {isInvitingManager ? 'Adicionando...' : 'Adicionar'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => {
+                          setShowAddManager(false)
+                          setManagerError('')
+                        }}
+                      >
+                        Cancelar
+                      </Button>
+                    </div>
+                  </motion.div>
+                )}
+
+                <div className="space-y-3">
+                  {managerList.map((manager) => (
+                    <div
+                      key={manager.id}
+                      className="flex items-center gap-3 rounded-xl bg-background/60 p-3 shadow-sm"
                     >
-                      {role === 'ADMIN' ? 'Administrador' : 'Gestor'}
-                    </button>
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700 text-[11px] font-semibold border border-brand-100">
+                        {manager.name
+                          .split(' ')
+                          .map((n) => n[0])
+                          .slice(0, 2)
+                          .join('')}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-medium text-foreground truncate">{manager.name}</p>
+                          {manager.email === user?.email && (
+                            <span className="text-[10px] text-muted-foreground">(você)</span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-muted-foreground truncate">{manager.email}</p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Badge
+                          variant={manager.role === 'ADMIN' ? 'default' : 'outline'}
+                          className={cn(
+                            'text-[10px]',
+                            manager.role === 'ADMIN'
+                              ? 'bg-brand-600 text-white border-brand-600'
+                              : 'border-border text-muted-foreground',
+                          )}
+                        >
+                          {manager.role === 'ADMIN' ? 'Admin' : 'Gestor'}
+                        </Badge>
+                        {canRemoveManager(manager) && (
+                          <button
+                            type="button"
+                            onClick={() => void handleRemoveManager(manager.id)}
+                            className="h-7 w-7 flex items-center justify-center rounded-md text-muted-foreground/50 hover:text-status-urgent hover:bg-red-50 transition-colors"
+                            aria-label={`Remover ${manager.name}`}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
                   ))}
                 </div>
-              </div>
 
-              {managerError && <p className="text-xs text-status-urgent">{managerError}</p>}
-
-              <div className="flex gap-2 pt-1">
-                <Button size="sm" onClick={() => void handleAddManager()} className="gap-1.5" disabled={isInvitingManager}>
-                  <Plus className="h-3.5 w-3.5" />
-                  {isInvitingManager ? 'Adicionando...' : 'Adicionar'}
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={() => {
-                    setShowAddManager(false)
-                    setManagerError('')
-                  }}
-                >
-                  Cancelar
-                </Button>
-              </div>
-            </motion.div>
-          )}
-
-          <div className="space-y-3">
-            {managerList.map((manager) => (
-              <div
-                key={manager.id}
-                className="flex items-center gap-3 rounded-xl border border-border/60 bg-background/60 p-3"
-              >
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-700 text-[11px] font-semibold border border-brand-100">
-                  {manager.name
-                    .split(' ')
-                    .map((n) => n[0])
-                    .slice(0, 2)
-                    .join('')}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p className="text-sm font-medium text-foreground truncate">{manager.name}</p>
-                    {manager.email === user?.email && (
-                      <span className="text-[10px] text-muted-foreground">(você)</span>
-                    )}
+                {!isLoading && managerList.length === 0 && (
+                  <div className="rounded-xl border border-dashed border-border bg-background px-3 py-4 text-sm text-muted-foreground text-center">
+                    Nenhum gestor ativo encontrado.
                   </div>
-                  <p className="text-[11px] text-muted-foreground truncate">{manager.email}</p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <Badge
-                    variant={manager.role === 'ADMIN' ? 'default' : 'outline'}
-                    className={cn(
-                      'text-[10px]',
-                      manager.role === 'ADMIN'
-                        ? 'bg-brand-600 text-white border-brand-600'
-                        : 'border-border text-muted-foreground',
-                    )}
-                  >
-                    {manager.role === 'ADMIN' ? 'Admin' : 'Gestor'}
-                  </Badge>
-                  {canRemoveManager(manager) && (
-                    <button
-                      type="button"
-                      onClick={() => void handleRemoveManager(manager.id)}
-                      className="h-7 w-7 flex items-center justify-center rounded-md text-muted-foreground/50 hover:text-status-urgent hover:bg-red-50 transition-colors"
-                      aria-label={`Remover ${manager.name}`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
+                )}
+              </section>
+            )}
 
-          {!isLoading && managerList.length === 0 && (
-            <div className="rounded-xl border border-dashed border-border bg-background px-3 py-4 text-sm text-muted-foreground text-center">
-              Nenhum gestor ativo encontrado.
-            </div>
-          )}
-        </motion.section>
-      </div>
+            {/* ═══ TAB: Notificações ═══ */}
+            {activeTab === 'notificacoes' && (
+              <section className="card-base p-6">
+                <h2 className="font-display text-lg font-bold text-foreground">Regras de notificação</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Canais e gatilhos ativos para manter a operação com rastreabilidade.
+                </p>
+                <EmptySection
+                  icon={Bell}
+                  message="As regras avançadas de notificação serão gerenciadas por esta seção em breve."
+                />
+              </section>
+            )}
+
+            {/* ═══ TAB: Acesso ═══ */}
+            {activeTab === 'acesso' && (
+              <section className="card-base p-6">
+                <h2 className="font-display text-lg font-bold text-foreground">Perfis de acesso</h2>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Definição de escopo por papel para separar leitura clínica, operação e governança.
+                </p>
+
+                {settingsUsers && settingsUsers.length > 0 ? (
+                  <div className="mt-5 grid gap-3 md:grid-cols-2">
+                    <article className="rounded-xl bg-background p-4 shadow-sm">
+                      <h3 className="font-medium text-foreground">Gestão</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">Admin e gestores com controle operacional.</p>
+                      <div className="mt-3">
+                        <Badge>{settingsManagerCount} membro(s)</Badge>
+                      </div>
+                    </article>
+
+                    <article className="rounded-xl bg-background p-4 shadow-sm">
+                      <h3 className="font-medium text-foreground">Profissionais</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">Médicos vinculados às escalas da instituição.</p>
+                      <div className="mt-3">
+                        <Badge>{settingsProfessionalCount} membro(s)</Badge>
+                      </div>
+                    </article>
+                  </div>
+                ) : (
+                  <EmptySection icon={Shield} message="Nenhum perfil de acesso configurado ainda." />
+                )}
+              </section>
+            )}
+          </TabContent>
+        </div>
+      </PageTransition>
     </>
   )
 }
