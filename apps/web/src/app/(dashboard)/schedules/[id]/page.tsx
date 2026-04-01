@@ -14,8 +14,6 @@ import {
   FilePlus2,
   AlertCircle,
   Plus,
-  ShieldCheck,
-  ShieldAlert,
   Loader2,
   LocateFixed,
   Search,
@@ -32,7 +30,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { SHIFT_STATUS_CONFIG, cn, formatCurrency, formatDate } from '@/lib/utils'
+import { SHIFT_STATUS_CONFIG, cn, formatDate } from '@/lib/utils'
 import { OPEN_ENDED_SCHEDULE_END_DATE, isOpenEndedSchedule } from '@/lib/schedule-range'
 import { getApiClient } from '@/lib/api'
 import {
@@ -259,15 +257,6 @@ function getCoverageDurationHours(
   return durationMinutes / 60
 }
 
-function formatCoverageWindow(
-  coverageMode: ScheduleCoverageMode,
-  coverageStartTime: string,
-  coverageEndTime: string,
-) {
-  if (coverageMode === 'FULL_DAY') return '24 horas contínuas'
-  return `${coverageStartTime || '—'} às ${coverageEndTime || '—'}`
-}
-
 export default function ScheduleDetailsPage() {
   const params = useParams<{ id: string | string[] }>()
   const router = useRouter()
@@ -451,13 +440,6 @@ export default function ScheduleDetailsPage() {
     Number.isFinite(parsedGeofenceLng)
       ? { lat: parsedGeofenceLat, lng: parsedGeofenceLng }
       : null
-  const geofenceAddressLabel =
-    resolvedGeofenceAddress?.secondaryText || resolvedGeofenceAddress?.displayName || null
-  const geofenceDisplayLabel =
-    form.geofenceLabel.trim() ||
-    resolvedGeofenceAddress?.primaryText ||
-    selectedLocation?.name ||
-    'Ponto da escala'
 
   useEffect(() => {
     if (!geofencePoint) {
@@ -1075,8 +1057,7 @@ export default function ScheduleDetailsPage() {
           </div>
         )}
 
-        <div className="mx-auto grid w-full max-w-6xl gap-5 xl:grid-cols-[1.4fr_1fr]">
-          {/* Main content area */}
+        <div className="mx-auto w-full max-w-6xl">
           <div className="min-w-0">
             {/* ═══ TAB: Alocação ═══ */}
             {activeTab === 'allocation' && !isCreateMode && schedule && (
@@ -1888,101 +1869,6 @@ export default function ScheduleDetailsPage() {
             )}
           </div>
 
-          {/* Sidebar (always visible) */}
-          <aside>
-            <div className="border-border bg-card shadow-card rounded-2xl border p-5">
-              <h3 className="font-display text-foreground text-base font-semibold">
-                Resumo
-              </h3>
-
-              <div className="mt-4 space-y-2.5 text-sm">
-                <div className="flex items-center gap-2.5">
-                  <MapPin className="text-brand-500 h-4 w-4 shrink-0" />
-                  <span className="text-foreground">{selectedLocation?.name ?? 'Não informado'}</span>
-                </div>
-
-                <div className="flex items-center gap-2.5">
-                  <Calendar className="text-brand-500 h-4 w-4 shrink-0" />
-                  <span className="text-foreground">
-                    {form.startDate ? formatDate(form.startDate) : '—'} até{' '}
-                    {form.openEnded
-                      ? 'sem data final'
-                      : form.endDate
-                        ? formatDate(form.endDate)
-                        : '—'}
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2.5">
-                  <Clock className="text-brand-500 h-4 w-4 shrink-0" />
-                  <span className="text-foreground">
-                    {formatCoverageWindow(form.coverageMode, form.coverageStartTime, form.coverageEndTime)}
-                    {' · '}{form.shiftDurationHours || '—'}h/plantão
-                  </span>
-                </div>
-
-                <div className="border-border my-2 border-t" />
-
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground text-xs">Valor/plantão</span>
-                  <span className="text-foreground font-medium">
-                    {Number.isFinite(parsedShiftValue) && parsedShiftValue > 0
-                      ? formatCurrency(parsedShiftValue)
-                      : '—'}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground text-xs">Médicos/plantão</span>
-                  <span className="text-foreground">{form.professionalsPerShift || '—'}</span>
-                </div>
-
-                {Number.isInteger(shiftsPerCoveragePeriod) && Number.isFinite(doctorsPerCoveragePeriod) && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground text-xs">Plantões/dia</span>
-                    <span className="text-foreground">
-                      {form.coverageMode === 'FULL_DAY'
-                        ? shiftsPerDay.toFixed(0)
-                        : shiftsPerCoveragePeriod.toFixed(0)}
-                    </span>
-                  </div>
-                )}
-
-                <div className="border-border my-2 border-t" />
-
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground text-xs">Trocas</span>
-                  <span className="text-foreground flex items-center gap-1.5 text-xs">
-                    {form.requireSwapApproval ? (
-                      <>
-                        <ShieldCheck className="h-3.5 w-3.5 text-green-600" />
-                        Com aprovação
-                      </>
-                    ) : (
-                      <>
-                        <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
-                        Sem aprovação
-                      </>
-                    )}
-                  </span>
-                </div>
-
-                {geofencePoint && (
-                  <div className="flex items-center justify-between">
-                    <span className="text-muted-foreground text-xs">Geofence</span>
-                    <span className="text-foreground text-xs">{geofenceDisplayLabel} · {safeGeofenceRadius}m</span>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground text-xs">Publicação</span>
-                  <span className="text-foreground text-xs">
-                    {form.publishedAt ? formatDate(form.publishedAt) : 'Não publicada'}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </aside>
         </div>
       </div>
     </>
