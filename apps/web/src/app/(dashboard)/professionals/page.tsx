@@ -18,6 +18,8 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
+import { PageTransition } from '@/components/shared/page-transition'
+import { AnimatedTabs, TabContent } from '@/components/ui/animated-tabs'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -277,10 +279,16 @@ function ProfessionalCard({
   )
 }
 
+const PROFESSIONALS_TABS = [
+  { id: 'equipe', label: 'Equipe', icon: UserCheck },
+  { id: 'convites', label: 'Convites', icon: UserPlus },
+] as const
+
 export default function ProfessionalsPage() {
   const { professionals, setProfessionals, hasFetched } = useProfessionalsStore()
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
   const accessToken = useAuthStore((state) => state.accessToken)
+  const [activeTab, setActiveTab] = useState<string>('equipe')
   const [apiInviteCodes, setApiInviteCodes] = useState<ApiInviteCode[]>([])
   const [isLoadingRemote, setIsLoadingRemote] = useState(false)
   const [search, setSearch] = useState('')
@@ -417,161 +425,177 @@ export default function ProfessionalsPage() {
     <>
       <Header title="Equipe Médica" subtitle="Adicione, remova e acompanhe os profissionais da escala" />
 
-      <div className="space-y-5 p-4 sm:p-6">
-        {/* Stats */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            { label: 'Profissionais ativos', value: activeCount, color: 'text-foreground' },
-            { label: 'Em cobertura agora', value: onDutyCount, color: 'text-cyan-600' },
-            { label: 'Taxa média de aceite', value: `${avgAcceptance}%`, color: 'text-green-600' },
-            { label: 'Removidos da escala', value: removedCount, color: 'text-muted-foreground' },
-          ].map((stat) => (
-            <div key={stat.label} className="card-base p-4">
-              <p className={cn('font-display text-2xl font-bold', stat.color)}>{stat.value}</p>
-              <p className="text-[11px] text-muted-foreground mt-0.5">{stat.label}</p>
-            </div>
-          ))}
-        </section>
-
-        {/* Toolbar */}
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-            <Input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Nome, CRM ou especialidade..."
-              className="pl-9 h-9 text-sm"
-            />
-          </div>
-          <div className="inline-flex rounded-full border border-border bg-background p-1">
-            {(['ativos', 'todos', 'removidos'] as const).map((f) => (
-              <button
-                key={f}
-                type="button"
-                onClick={() => setFilter(f)}
-                className={cn(
-                  'rounded-full px-3 py-1 text-[11px] font-medium capitalize transition-all',
-                  filter === f ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground',
-                )}
-              >
-                {f === 'ativos' ? 'Ativos' : f === 'removidos' ? 'Removidos' : 'Todos'}
-              </button>
-            ))}
-          </div>
-          <Button size="sm" onClick={() => setShowAddForm((v) => !v)} className="gap-1.5 shrink-0">
-            <Plus className="h-3.5 w-3.5" />
-            Adicionar médico
-          </Button>
-        </div>
-
-        {/* Add form */}
-        <AnimatePresence>
-          {showAddForm && (
-            <AddProfessionalForm
-              onClose={() => setShowAddForm(false)}
-              onAddProfessional={handleAddProfessional}
-            />
-          )}
-        </AnimatePresence>
-
-        {/* Professional list */}
-        <div className="space-y-3">
-          {!hasFetched ? (
-            <>
-              {Array.from({ length: 3 }).map((_, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton list
-                <Skeleton key={i} className="h-[88px] w-full rounded-xl" />
-              ))}
-            </>
-          ) : (
-            <AnimatePresence mode="popLayout">
-              {filtered.map((p) => (
-                <ProfessionalCard
-                  key={p.id}
-                  professional={p}
-                  onRemove={() => void handleRemoveProfessional(p.id)}
-                  onRestore={() => void handleRestoreProfessional(p.id)}
-                  canRestore
-                />
-              ))}
-            </AnimatePresence>
-          )}
-          {hasFetched && filtered.length === 0 && (
-            <div className="card-base p-10 text-center text-muted-foreground text-sm">
-              {search ? 'Nenhum profissional encontrado.' : 'Nenhum profissional nesta categoria.'}
-            </div>
-          )}
-        </div>
-
-        {/* Invite codes */}
-        <section className="card-base p-6">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <h2 className="font-display text-base font-semibold text-foreground">Convites para cadastro médico</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Compartilhe os códigos com médicos para auto-cadastro via <code className="text-xs bg-muted px-1 py-0.5 rounded">/invite</code>.
-              </p>
-            </div>
-            <div className="w-full max-w-md space-y-2">
-              <div className="space-y-1">
-                <Label htmlFor="inviteSectorName" className="text-xs text-muted-foreground">
-                  Setor / especialidade do convite
-                </Label>
-                <Input
-                  id="inviteSectorName"
-                  value={inviteSectorName}
-                  onChange={(event) => setInviteSectorName(event.target.value)}
-                  placeholder="Ex.: UTI Adulto"
-                  list="invite-sector-suggestions"
-                  className="h-9"
-                />
-                {inviteSectorSuggestions.length > 0 ? (
-                  <datalist id="invite-sector-suggestions">
-                    {inviteSectorSuggestions.map((sector) => (
-                      <option key={sector} value={sector} />
-                    ))}
-                  </datalist>
-                ) : null}
+      <PageTransition>
+        <div className="space-y-5 p-4 sm:p-6">
+          {/* Stats */}
+          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              { label: 'Profissionais ativos', value: activeCount, color: 'text-foreground' },
+              { label: 'Em cobertura agora', value: onDutyCount, color: 'text-cyan-600' },
+              { label: 'Taxa média de aceite', value: `${avgAcceptance}%`, color: 'text-green-600' },
+              { label: 'Removidos da escala', value: removedCount, color: 'text-muted-foreground' },
+            ].map((stat) => (
+              <div key={stat.label} className="card-base p-4">
+                <p className={cn('font-display text-2xl font-bold', stat.color)}>{stat.value}</p>
+                <p className="text-[11px] text-muted-foreground mt-0.5">{stat.label}</p>
               </div>
-              <Button size="sm" className="gap-1.5" onClick={handleGenerateInviteCode}>
-                <Plus className="h-3.5 w-3.5" />
-                Gerar código de convite
-              </Button>
-            </div>
-          </div>
-          {latestInviteCode ? (
-            <p className="mt-3 text-xs text-muted-foreground">
-              Último código gerado: <code className="bg-muted px-1 py-0.5 rounded font-mono">{latestInviteCode}</code>
-            </p>
-          ) : null}
-          {inviteCodes.length === 0 ? (
-            <p className="mt-4 text-sm text-muted-foreground">Nenhum código de convite gerado ainda.</p>
-          ) : (
-          <div className="mt-4 grid gap-3 md:grid-cols-2">
-            {inviteCodes.map((invite) => (
-              <article key={invite.id} className="rounded-xl border border-border bg-background p-4">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-medium text-foreground">{invite.sectorName}</p>
-                    <p className="text-xs text-muted-foreground font-mono mt-0.5">{invite.code}</p>
-                  </div>
-                  <Badge className={invite.status === 'ATIVO'
-                    ? 'border border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-900/30 dark:text-green-300'
-                    : 'border border-zinc-200 bg-zinc-100 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400'
-                  }>
-                    {invite.status}
-                  </Badge>
-                </div>
-                <p className="mt-2 text-xs text-muted-foreground">
-                  Emitido por {invite.issuedBy} · expira em {invite.expiresAt}
-                </p>
-              </article>
             ))}
-          </div>
-          )}
-        </section>
-      </div>
+          </section>
+
+          <AnimatedTabs
+            tabs={[...PROFESSIONALS_TABS]}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            layoutId="professionals-tab"
+          />
+
+          <TabContent activeTab={activeTab}>
+            {activeTab === 'equipe' && (
+              <div className="space-y-5">
+                {/* Toolbar */}
+                <div className="flex flex-wrap items-center gap-3">
+                  <div className="relative flex-1 min-w-[200px]">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
+                    <Input
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Nome, CRM ou especialidade..."
+                      className="pl-9 h-9 text-sm"
+                    />
+                  </div>
+                  <div className="inline-flex rounded-full border border-border bg-background p-1">
+                    {(['ativos', 'todos', 'removidos'] as const).map((f) => (
+                      <button
+                        key={f}
+                        type="button"
+                        onClick={() => setFilter(f)}
+                        className={cn(
+                          'rounded-full px-3 py-1 text-[11px] font-medium capitalize transition-all',
+                          filter === f ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground',
+                        )}
+                      >
+                        {f === 'ativos' ? 'Ativos' : f === 'removidos' ? 'Removidos' : 'Todos'}
+                      </button>
+                    ))}
+                  </div>
+                  <Button size="sm" onClick={() => setShowAddForm((v) => !v)} className="gap-1.5 shrink-0">
+                    <Plus className="h-3.5 w-3.5" />
+                    Adicionar médico
+                  </Button>
+                </div>
+
+                {/* Add form */}
+                <AnimatePresence>
+                  {showAddForm && (
+                    <AddProfessionalForm
+                      onClose={() => setShowAddForm(false)}
+                      onAddProfessional={handleAddProfessional}
+                    />
+                  )}
+                </AnimatePresence>
+
+                {/* Professional list */}
+                <div className="space-y-3">
+                  {!hasFetched ? (
+                    <>
+                      {Array.from({ length: 3 }).map((_, i) => (
+                        // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton list
+                        <Skeleton key={i} className="h-[88px] w-full rounded-xl" />
+                      ))}
+                    </>
+                  ) : (
+                    <AnimatePresence mode="popLayout">
+                      {filtered.map((p) => (
+                        <ProfessionalCard
+                          key={p.id}
+                          professional={p}
+                          onRemove={() => void handleRemoveProfessional(p.id)}
+                          onRestore={() => void handleRestoreProfessional(p.id)}
+                          canRestore
+                        />
+                      ))}
+                    </AnimatePresence>
+                  )}
+                  {hasFetched && filtered.length === 0 && (
+                    <div className="card-base p-10 text-center text-muted-foreground text-sm">
+                      {search ? 'Nenhum profissional encontrado.' : 'Nenhum profissional nesta categoria.'}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === 'convites' && (
+              <section className="card-base p-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                  <div>
+                    <h2 className="font-display text-base font-semibold text-foreground">Convites para cadastro médico</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      Compartilhe os códigos com médicos para auto-cadastro via <code className="text-xs bg-muted px-1 py-0.5 rounded">/invite</code>.
+                    </p>
+                  </div>
+                  <div className="w-full max-w-md space-y-2">
+                    <div className="space-y-1">
+                      <Label htmlFor="inviteSectorName" className="text-xs text-muted-foreground">
+                        Setor / especialidade do convite
+                      </Label>
+                      <Input
+                        id="inviteSectorName"
+                        value={inviteSectorName}
+                        onChange={(event) => setInviteSectorName(event.target.value)}
+                        placeholder="Ex.: UTI Adulto"
+                        list="invite-sector-suggestions"
+                        className="h-9"
+                      />
+                      {inviteSectorSuggestions.length > 0 ? (
+                        <datalist id="invite-sector-suggestions">
+                          {inviteSectorSuggestions.map((sector) => (
+                            <option key={sector} value={sector} />
+                          ))}
+                        </datalist>
+                      ) : null}
+                    </div>
+                    <Button size="sm" className="gap-1.5" onClick={handleGenerateInviteCode}>
+                      <Plus className="h-3.5 w-3.5" />
+                      Gerar código de convite
+                    </Button>
+                  </div>
+                </div>
+                {latestInviteCode ? (
+                  <p className="mt-3 text-xs text-muted-foreground">
+                    Último código gerado: <code className="bg-muted px-1 py-0.5 rounded font-mono">{latestInviteCode}</code>
+                  </p>
+                ) : null}
+                {inviteCodes.length === 0 ? (
+                  <p className="mt-4 text-sm text-muted-foreground">Nenhum código de convite gerado ainda.</p>
+                ) : (
+                  <div className="mt-4 grid gap-3 md:grid-cols-2">
+                    {inviteCodes.map((invite) => (
+                      <article key={invite.id} className="rounded-xl bg-background p-4 shadow-sm">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div>
+                            <p className="text-sm font-medium text-foreground">{invite.sectorName}</p>
+                            <p className="text-xs text-muted-foreground font-mono mt-0.5">{invite.code}</p>
+                          </div>
+                          <Badge className={invite.status === 'ATIVO'
+                            ? 'border border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-900/30 dark:text-green-300'
+                            : 'border border-zinc-200 bg-zinc-100 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400'
+                          }>
+                            {invite.status}
+                          </Badge>
+                        </div>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          Emitido por {invite.issuedBy} · expira em {invite.expiresAt}
+                        </p>
+                      </article>
+                    ))}
+                  </div>
+                )}
+              </section>
+            )}
+          </TabContent>
+        </div>
+      </PageTransition>
     </>
   )
 }

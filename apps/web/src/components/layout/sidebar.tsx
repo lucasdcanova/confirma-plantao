@@ -14,7 +14,6 @@ import {
   LayoutDashboard,
   LogOut,
   MapPin,
-  Settings,
   Users,
 } from 'lucide-react'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -39,7 +38,6 @@ const navItems = [
 
 const bottomItems = [
   { href: '/institution', label: 'Instituição', icon: Building2 },
-  { href: '/settings', label: 'Configurações', icon: Settings },
   { href: '/subscription', label: 'Plano', icon: CreditCard },
 ]
 
