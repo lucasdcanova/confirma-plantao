@@ -1889,149 +1889,99 @@ export default function ScheduleDetailsPage() {
           </div>
 
           {/* Sidebar (always visible) */}
-          <aside className="space-y-4">
+          <aside>
             <div className="border-border bg-card shadow-card rounded-2xl border p-5">
               <h3 className="font-display text-foreground text-base font-semibold">
-                Resumo rápido
+                Resumo
               </h3>
 
-              <div className="mt-4 space-y-3 text-sm">
-                <div className="border-border bg-background rounded-xl border p-4">
-                  <p className="text-muted-foreground text-xs uppercase tracking-wide">Local</p>
-                  <p className="text-foreground mt-2 flex items-center gap-2">
-                    <MapPin className="text-brand-500 h-4 w-4" />
-                    {selectedLocation?.name ?? 'Não informado'}
-                  </p>
+              <div className="mt-4 space-y-2.5 text-sm">
+                <div className="flex items-center gap-2.5">
+                  <MapPin className="text-brand-500 h-4 w-4 shrink-0" />
+                  <span className="text-foreground">{selectedLocation?.name ?? 'Não informado'}</span>
                 </div>
 
-                <div className="border-border bg-background rounded-xl border p-4">
-                  <p className="text-muted-foreground text-xs uppercase tracking-wide">Período</p>
-                  <p className="text-foreground mt-2 flex items-center gap-2">
-                    <Calendar className="text-brand-500 h-4 w-4" />
+                <div className="flex items-center gap-2.5">
+                  <Calendar className="text-brand-500 h-4 w-4 shrink-0" />
+                  <span className="text-foreground">
                     {form.startDate ? formatDate(form.startDate) : '—'} até{' '}
                     {form.openEnded
-                      ? 'Sem data final'
+                      ? 'sem data final'
                       : form.endDate
                         ? formatDate(form.endDate)
                         : '—'}
-                  </p>
+                  </span>
                 </div>
 
-                <div className="border-border bg-background rounded-xl border p-4">
-                  <p className="text-muted-foreground text-xs uppercase tracking-wide">
-                    Cobertura e equipe
-                  </p>
-                  <p className="text-foreground mt-2 text-sm">
-                    {form.coverageMode === 'FULL_DAY' ? 'Cobertura 24h' : 'Período específico'} ·{' '}
+                <div className="flex items-center gap-2.5">
+                  <Clock className="text-brand-500 h-4 w-4 shrink-0" />
+                  <span className="text-foreground">
                     {formatCoverageWindow(form.coverageMode, form.coverageStartTime, form.coverageEndTime)}
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    Plantão: {form.shiftDurationHours || '—'}h · {form.professionalsPerShift || '—'} médico(s)
-                    / plantão
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    {Number.isInteger(shiftsPerCoveragePeriod) &&
-                    Number.isFinite(doctorsPerCoveragePeriod)
-                      ? form.coverageMode === 'FULL_DAY'
-                        ? `${shiftsPerDay.toFixed(0)} plantão(ões)/dia · ${doctorsPerDay.toFixed(0)} médico(s)/dia`
-                        : `${shiftsPerCoveragePeriod.toFixed(0)} plantão(ões) no período · ${doctorsPerCoveragePeriod.toFixed(0)} médico(s) no período`
-                      : 'Combinação inválida para divisão de plantões'}
-                  </p>
+                    {' · '}{form.shiftDurationHours || '—'}h/plantão
+                  </span>
                 </div>
 
-                <div className="border-border bg-background rounded-xl border p-4">
-                  <p className="text-muted-foreground text-xs uppercase tracking-wide">
-                    Publicação
-                  </p>
-                  <p className="text-foreground mt-2 flex items-center gap-2">
-                    <Clock className="text-brand-500 h-4 w-4" />
-                    {form.publishedAt ? formatDate(form.publishedAt) : 'Ainda não publicada'}
-                  </p>
-                </div>
+                <div className="border-border my-2 border-t" />
 
-                <div className="border-border bg-background rounded-xl border p-4">
-                  <p className="text-muted-foreground text-xs uppercase tracking-wide">
-                    Valor por plantão
-                  </p>
-                  <p className="text-foreground mt-2 font-medium">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground text-xs">Valor/plantão</span>
+                  <span className="text-foreground font-medium">
                     {Number.isFinite(parsedShiftValue) && parsedShiftValue > 0
                       ? formatCurrency(parsedShiftValue)
-                      : 'Não informado'}
-                  </p>
+                      : '—'}
+                  </span>
                 </div>
 
-                <div className="border-border bg-background rounded-xl border p-4">
-                  <p className="text-muted-foreground text-xs uppercase tracking-wide">
-                    Troca na escala
-                  </p>
-                  <p className="text-foreground mt-2 flex items-center gap-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground text-xs">Médicos/plantão</span>
+                  <span className="text-foreground">{form.professionalsPerShift || '—'}</span>
+                </div>
+
+                {Number.isInteger(shiftsPerCoveragePeriod) && Number.isFinite(doctorsPerCoveragePeriod) && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground text-xs">Plantões/dia</span>
+                    <span className="text-foreground">
+                      {form.coverageMode === 'FULL_DAY'
+                        ? shiftsPerDay.toFixed(0)
+                        : shiftsPerCoveragePeriod.toFixed(0)}
+                    </span>
+                  </div>
+                )}
+
+                <div className="border-border my-2 border-t" />
+
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground text-xs">Trocas</span>
+                  <span className="text-foreground flex items-center gap-1.5 text-xs">
                     {form.requireSwapApproval ? (
                       <>
-                        <ShieldCheck className="h-4 w-4 text-green-600" />
-                        Exige aprovação do gestor
+                        <ShieldCheck className="h-3.5 w-3.5 text-green-600" />
+                        Com aprovação
                       </>
                     ) : (
                       <>
-                        <ShieldAlert className="h-4 w-4 text-amber-600" />
-                        Troca sem validação da gestão
+                        <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
+                        Sem aprovação
                       </>
                     )}
-                  </p>
+                  </span>
                 </div>
 
-                <div className="border-border bg-background rounded-xl border p-4">
-                  <p className="text-muted-foreground text-xs uppercase tracking-wide">
-                    Geofence / auto check-in
-                  </p>
-                  <p className="text-foreground mt-2 text-sm">
-                    {geofencePoint
-                      ? `${geofenceDisplayLabel} · raio ${safeGeofenceRadius}m`
-                      : 'Não configurada'}
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    {geofencePoint
-                      ? geofenceAddressLabel || `${form.geofenceLat}, ${form.geofenceLng}`
-                      : 'Auto check-in ainda não configurado'}
-                  </p>
-                  <p className="text-muted-foreground mt-1 text-xs">
-                    Auto check-in: {form.geofenceAutoCheckInEnabled ? 'habilitado' : 'desabilitado'}
-                  </p>
+                {geofencePoint && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground text-xs">Geofence</span>
+                    <span className="text-foreground text-xs">{geofenceDisplayLabel} · {safeGeofenceRadius}m</span>
+                  </div>
+                )}
+
+                <div className="flex items-center justify-between">
+                  <span className="text-muted-foreground text-xs">Publicação</span>
+                  <span className="text-foreground text-xs">
+                    {form.publishedAt ? formatDate(form.publishedAt) : 'Não publicada'}
+                  </span>
                 </div>
               </div>
             </div>
-
-            {!isCreateMode && schedule && (
-              <div className="border-border bg-card shadow-card rounded-2xl border p-5">
-                <h3 className="font-display text-foreground text-base font-semibold">Metadados</h3>
-                <div className="text-muted-foreground mt-3 space-y-2 text-sm">
-                  <p>
-                    Criada em{' '}
-                    <span className="text-foreground font-medium">
-                      {formatDate(schedule.createdAt)}
-                    </span>
-                  </p>
-                  <p>
-                    Atualizada em{' '}
-                    <span className="text-foreground font-medium">
-                      {formatDate(schedule.updatedAt)}
-                    </span>
-                  </p>
-                  <p>
-                    Plantões totais:{' '}
-                    <span className="text-foreground font-medium">
-                      {schedule.shifts?.length ?? 0}
-                    </span>
-                  </p>
-                  <p>
-                    Turnos extras:{' '}
-                    <span className="text-foreground font-medium">
-                      {schedule.extraShifts.length}
-                    </span>
-                  </p>
-                  <p className="break-all text-xs">ID: {schedule.id}</p>
-                </div>
-              </div>
-            )}
           </aside>
         </div>
       </div>

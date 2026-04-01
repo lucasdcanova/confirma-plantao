@@ -18,14 +18,10 @@ import {
 import { ptBR } from 'date-fns/locale'
 import {
   AlertCircle,
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
-  Layers3,
-  Stethoscope,
   UserMinus2,
   UserPlus2,
-  Users2,
 } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -261,19 +257,13 @@ export function ScheduleOperationsWorkspace({
 
   if (shifts.length === 0) {
     return (
-      <section className="rounded-[28px] border border-dashed border-border bg-card p-6 shadow-card">
-        <div className="max-w-2xl space-y-2">
-          <Badge variant="outline" className="border-brand-200 bg-brand-50 text-brand-700">
-            Operação da escala
-          </Badge>
-          <h2 className="font-display text-2xl font-bold text-foreground">
-            Ainda não existem plantões materializados para esta escala.
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Revise datas, cobertura e duração dos plantões. A partir dessas informações o sistema
-            gera automaticamente os períodos que depois recebem médicos.
-          </p>
-        </div>
+      <section className="rounded-xl border border-dashed border-border bg-card p-5">
+        <h2 className="font-display text-base font-semibold text-foreground">
+          Nenhum plantão gerado
+        </h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Revise datas, cobertura e duração na aba Configuração para gerar os plantões.
+        </p>
       </section>
     )
   }
@@ -281,121 +271,87 @@ export function ScheduleOperationsWorkspace({
   return (
     <section className="space-y-5">
       {highlightOnboarding ? (
-        <div className="overflow-hidden rounded-[30px] border border-emerald-200/80 bg-[linear-gradient(135deg,rgba(236,253,245,0.98),rgba(255,247,237,0.92),rgba(239,246,255,0.96))] p-6 shadow-[0_18px_60px_rgba(15,23,42,0.12)]">
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-            <div className="max-w-2xl space-y-3">
-              <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700">
-                Próximo passo da criação
-              </Badge>
-              <div className="space-y-2">
-                <h2 className="font-display text-2xl font-bold text-slate-900">
-                  Escala salva. Agora distribua os médicos por período de plantão.
-                </h2>
-                <p className="text-sm leading-6 text-slate-600">
-                  O painel abaixo já mostra todos os plantões gerados para a escala. Clique em um dia,
-                  abra o plantão desejado e faça a designação sem sair da mesma tela.
-                </p>
-              </div>
-            </div>
-
-            <Button
-              type="button"
-              className="h-11 gap-2 bg-slate-900 text-white hover:bg-slate-800"
-              onClick={handlePickPriorityShift}
-            >
-              <UserPlus2 className="h-4 w-4" />
-              Começar alocação
-            </Button>
+        <div className="flex items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+          <div>
+            <p className="text-sm font-semibold text-emerald-900">
+              Escala salva — distribua os médicos nos plantões abaixo.
+            </p>
           </div>
+          <Button
+            type="button"
+            size="sm"
+            className="shrink-0 gap-2 bg-slate-900 text-white hover:bg-slate-800"
+            onClick={handlePickPriorityShift}
+          >
+            <UserPlus2 className="h-4 w-4" />
+            Começar
+          </Button>
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-[32px] border border-slate-200/80 bg-[linear-gradient(180deg,rgba(255,255,255,0.98),rgba(248,250,252,0.96))] shadow-[0_24px_80px_rgba(15,23,42,0.08)]">
-        <div className="border-b border-slate-200/80 px-6 py-5">
-          <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
-            <div className="space-y-3">
-              <Badge className="border-slate-200 bg-slate-100 text-slate-700">
-                Calendário operacional
-              </Badge>
-              <div>
-                <h2 className="font-display text-2xl font-bold text-slate-950">
-                  Escala vista como operação real
-                </h2>
-                <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-600">
-                  Veja o mês inteiro, identifique lacunas em segundos e entre em cada dia para
-                  designar ou remover médicos por plantão.
-                </p>
-              </div>
-            </div>
+      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card">
+        <div className="border-b border-slate-200/80 px-4 py-4 sm:px-6">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <h2 className="font-display text-lg font-bold text-slate-950">
+              Calendário de alocação
+            </h2>
 
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <article className="min-w-[140px] rounded-2xl border border-slate-200 bg-white/80 px-4 py-3">
-                <p className="text-[11px] uppercase tracking-[0.22em] text-slate-500">Plantões</p>
-                <p className="mt-2 text-2xl font-semibold text-slate-950">{shifts.length}</p>
-              </article>
-              <article className="min-w-[140px] rounded-2xl border border-emerald-200 bg-emerald-50/80 px-4 py-3">
-                <p className="text-[11px] uppercase tracking-[0.22em] text-emerald-700">Preenchidos</p>
-                <p className="mt-2 text-2xl font-semibold text-emerald-900">{filledSlots}</p>
-              </article>
-              <article className="min-w-[140px] rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3">
-                <p className="text-[11px] uppercase tracking-[0.22em] text-amber-700">Faltando</p>
-                <p className="mt-2 text-2xl font-semibold text-amber-900">{pendingSlots}</p>
-              </article>
-              <article className="min-w-[140px] rounded-2xl border border-sky-200 bg-sky-50/80 px-4 py-3">
-                <p className="text-[11px] uppercase tracking-[0.22em] text-sky-700">Médicos</p>
-                <p className="mt-2 text-2xl font-semibold text-sky-900">{assignedDoctorsCount}</p>
-              </article>
+            <div className="grid grid-cols-4 gap-2">
+              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center">
+                <p className="text-lg font-semibold text-slate-950">{shifts.length}</p>
+                <p className="text-[10px] text-slate-500">Plantões</p>
+              </div>
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-center">
+                <p className="text-lg font-semibold text-emerald-900">{filledSlots}</p>
+                <p className="text-[10px] text-emerald-700">Preenchidos</p>
+              </div>
+              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-center">
+                <p className="text-lg font-semibold text-amber-900">{pendingSlots}</p>
+                <p className="text-[10px] text-amber-700">Faltando</p>
+              </div>
+              <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-center">
+                <p className="text-lg font-semibold text-sky-900">{assignedDoctorsCount}</p>
+                <p className="text-[10px] text-sky-700">Médicos</p>
+              </div>
             </div>
           </div>
 
-          <div className="mt-5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
-              <Layers3 className="h-3.5 w-3.5 text-slate-500" />
+          <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1">
               {schedule.title}
             </span>
-            <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
-              <CalendarDays className="h-3.5 w-3.5 text-slate-500" />
-              {formatDate(schedule.startDate)} até{' '}
-              {schedule.endDate === '9999-12-31' ? 'sem data final' : formatDate(schedule.endDate)}
-            </span>
-            <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5">
-              <Users2 className="h-3.5 w-3.5 text-slate-500" />
-              {filledSlots}/{totalSlots} vagas ocupadas
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1">
+              {filledSlots}/{totalSlots} vagas
             </span>
             {schedule.endDate === '9999-12-31' ? (
-              <span className="inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1.5 text-amber-700">
-                Escala aberta: exibindo a janela operacional inicial de 90 dias
+              <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-amber-700">
+                Escala aberta
               </span>
             ) : null}
           </div>
         </div>
 
         <div className="grid gap-0 xl:grid-cols-[1.45fr_0.95fr]">
-          <div className="border-b border-slate-200/80 p-6 xl:border-b-0 xl:border-r">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className="text-sm font-medium text-slate-950">Visão do mês</p>
-                <p className="text-xs text-slate-500">
-                  Cada célula mostra volume, ocupação e nomes designados do dia.
-                </p>
-              </div>
-
+          <div className="border-b border-slate-200/80 p-4 sm:p-6 xl:border-b-0 xl:border-r">
+            <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2">
                 <Button
                   type="button"
                   size="icon"
-                  variant="outline"
+                  variant="ghost"
+                  className="h-8 w-8"
                   onClick={() => setCurrentMonth((value) => subMonths(value, 1))}
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <div className="min-w-[180px] rounded-full border border-slate-200 bg-white px-4 py-2 text-center text-sm font-medium text-slate-800">
+                <p className="min-w-[160px] text-center text-sm font-semibold capitalize text-slate-900">
                   {format(currentMonth, "MMMM 'de' yyyy", { locale: ptBR })}
-                </div>
+                </p>
                 <Button
                   type="button"
                   size="icon"
-                  variant="outline"
+                  variant="ghost"
+                  className="h-8 w-8"
                   onClick={() => setCurrentMonth((value) => addMonths(value, 1))}
                 >
                   <ChevronRight className="h-4 w-4" />
@@ -403,12 +359,12 @@ export function ScheduleOperationsWorkspace({
               </div>
             </div>
 
-            <div className="mt-5 overflow-hidden rounded-[24px] border border-slate-200 bg-white">
-              <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50/80">
+            <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white">
+              <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/60">
                 {WEEKDAYS.map((weekday) => (
                   <div
                     key={weekday}
-                    className="px-2 py-3 text-center text-[11px] font-semibold uppercase tracking-[0.22em] text-slate-500"
+                    className="px-1 py-2 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-400"
                   >
                     {weekday}
                   </div>
@@ -424,16 +380,8 @@ export function ScheduleOperationsWorkspace({
                     (acc, shift) => acc + getShiftConfirmations(shift).length,
                     0,
                   )
-                  const dailyDoctors = Array.from(
-                    new Set(
-                      dayShifts.flatMap((shift) =>
-                        getShiftConfirmations(shift).map(
-                          (confirmation) => confirmation.user?.name ?? confirmation.userId,
-                        ),
-                      ),
-                    ),
-                  )
                   const selected = selectedDate ? isSameDay(day, selectedDate) : false
+                  const fillPercent = dailySlots > 0 ? Math.min(100, (dailyFilled / dailySlots) * 100) : 0
 
                   return (
                     <button
@@ -448,117 +396,78 @@ export function ScheduleOperationsWorkspace({
                         setSelectedShiftId(nextShift?.id ?? null)
                       }}
                       className={cn(
-                        'flex min-h-[132px] flex-col justify-between border-b border-r border-slate-200 p-3 text-left transition',
-                        !isSameMonth(day, currentMonth) && 'bg-slate-50/70 text-slate-300',
-                        selected && 'bg-slate-950 text-white',
-                        !selected && 'hover:bg-slate-50',
+                        'flex min-h-[72px] flex-col justify-between border-b border-r border-slate-100 p-1.5 text-left transition-colors sm:min-h-[88px] sm:p-2',
+                        !isSameMonth(day, currentMonth) && 'bg-slate-50/50 text-slate-300',
+                        selected && 'bg-slate-900 text-white',
+                        !selected && isSameMonth(day, currentMonth) && 'hover:bg-slate-50',
                       )}
                     >
-                      <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center justify-between">
                         <span
                           className={cn(
-                            'inline-flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold',
+                            'inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold',
                             selected
-                              ? 'bg-white/15 text-white'
+                              ? 'bg-white/20 text-white'
                               : isToday(day)
-                                ? 'bg-brand-50 text-brand-700'
-                                : 'bg-slate-100 text-slate-700',
+                                ? 'bg-brand-600 text-white'
+                                : '',
                           )}
                         >
                           {format(day, 'd')}
                         </span>
 
-                        {dayShifts.length > 0 ? (
+                        {dayShifts.length > 0 && (
                           <span
                             className={cn(
-                              'rounded-full px-2 py-1 text-[10px] font-semibold',
-                              selected
-                                ? 'bg-white/15 text-white'
-                                : 'bg-slate-900 text-white',
+                              'text-[10px] font-medium',
+                              selected ? 'text-white/80' : 'text-slate-500',
                             )}
                           >
-                            {dayShifts.length} plantões
+                            {dailyFilled}/{dailySlots}
                           </span>
-                        ) : null}
-                      </div>
-
-                      <div className="space-y-2">
-                        {dayShifts.length > 0 ? (
-                          <>
-                            <div className="flex items-center justify-between text-[11px]">
-                              <span className={selected ? 'text-white/75' : 'text-slate-500'}>
-                                Ocupação
-                              </span>
-                              <span className={selected ? 'text-white' : 'text-slate-900'}>
-                                {dailyFilled}/{dailySlots}
-                              </span>
-                            </div>
-                            <div className="h-1.5 overflow-hidden rounded-full bg-slate-200/80">
-                              <div
-                                className={cn(
-                                  'h-full rounded-full',
-                                  selected ? 'bg-white' : 'bg-emerald-500',
-                                )}
-                                style={{
-                                  width: `${dailySlots > 0 ? Math.min(100, (dailyFilled / dailySlots) * 100) : 0}%`,
-                                }}
-                              />
-                            </div>
-                            <div className="flex flex-wrap gap-1.5">
-                              {dailyDoctors.slice(0, 2).map((doctor) => (
-                                <span
-                                  key={`${key}-${doctor}`}
-                                  className={cn(
-                                    'rounded-full px-2 py-1 text-[10px]',
-                                    selected
-                                      ? 'bg-white/12 text-white'
-                                      : 'bg-slate-100 text-slate-700',
-                                  )}
-                                >
-                                  {doctor}
-                                </span>
-                              ))}
-                              {dailyDoctors.length > 2 ? (
-                                <span
-                                  className={cn(
-                                    'rounded-full px-2 py-1 text-[10px]',
-                                    selected
-                                      ? 'bg-white/12 text-white'
-                                      : 'bg-slate-100 text-slate-700',
-                                  )}
-                                >
-                                  +{dailyDoctors.length - 2}
-                                </span>
-                              ) : null}
-                            </div>
-                          </>
-                        ) : (
-                          <p className={cn('text-[11px]', selected ? 'text-white/70' : 'text-slate-400')}>
-                            Sem plantões neste dia
-                          </p>
                         )}
                       </div>
+
+                      {dayShifts.length > 0 && (
+                        <div className="mt-auto space-y-1">
+                          <div className="h-1 overflow-hidden rounded-full bg-slate-200/60">
+                            <div
+                              className={cn(
+                                'h-full rounded-full transition-all',
+                                selected
+                                  ? 'bg-white'
+                                  : fillPercent >= 100
+                                    ? 'bg-emerald-500'
+                                    : fillPercent > 0
+                                      ? 'bg-brand-500'
+                                      : 'bg-slate-300',
+                              )}
+                              style={{ width: `${fillPercent}%` }}
+                            />
+                          </div>
+                          <p className={cn(
+                            'truncate text-[10px]',
+                            selected ? 'text-white/70' : 'text-slate-400',
+                          )}>
+                            {dayShifts.length} plantão{dayShifts.length > 1 ? 's' : ''}
+                          </p>
+                        </div>
+                      )}
                     </button>
                   )
                 })}
               </div>
             </div>
 
-            <div className="mt-5 rounded-[24px] border border-slate-200 bg-white p-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="text-base font-semibold text-slate-950">
-                    {selectedDateKey ? `Plantões de ${formatDate(selectedDateKey)}` : 'Selecione um dia'}
-                  </p>
-                  <p className="text-xs text-slate-500">
-                    Clique em um card para abrir a inspeção completa e designar médicos.
-                  </p>
-                </div>
-
-                {selectedDateKey ? (
-                  <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700">
-                    {selectedDayShifts.length} plantão(ões)
-                  </Badge>
+            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-sm font-semibold text-slate-950">
+                  {selectedDateKey ? formatDate(selectedDateKey) : 'Selecione um dia'}
+                </p>
+                {selectedDateKey && selectedDayShifts.length > 0 ? (
+                  <span className="text-xs text-slate-500">
+                    {selectedDayShifts.length} plantão{selectedDayShifts.length > 1 ? 's' : ''}
+                  </span>
                 ) : null}
               </div>
 
@@ -576,9 +485,9 @@ export function ScheduleOperationsWorkspace({
                         type="button"
                         onClick={() => setSelectedShiftId(shift.id)}
                         className={cn(
-                          'w-full rounded-[24px] border p-4 text-left transition',
+                          'w-full rounded-xl border p-3 text-left transition',
                           selected
-                            ? 'border-slate-950 bg-slate-950 text-white shadow-[0_18px_40px_rgba(15,23,42,0.18)]'
+                            ? 'border-slate-900 bg-slate-900 text-white shadow-md'
                             : 'border-slate-200 bg-slate-50/70 hover:border-slate-300 hover:bg-white',
                         )}
                       >
@@ -653,27 +562,17 @@ export function ScheduleOperationsWorkspace({
                     )
                   })
                 ) : (
-                  <div className="rounded-[22px] border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-500">
-                    Selecione um dia do calendário para visualizar os plantões daquele período.
+                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-4 text-xs text-slate-400">
+                    Selecione um dia no calendário acima.
                   </div>
                 )}
               </div>
             </div>
           </div>
 
-          <aside className="p-6">
-            <div className="rounded-[28px] border border-slate-200 bg-[linear-gradient(180deg,rgba(248,250,252,0.96),rgba(255,255,255,0.98))] p-5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm font-semibold text-slate-950">Inspeção do plantão</p>
-                  <p className="mt-1 text-xs text-slate-500">
-                    Selecione os profissionais que cobrem esse período.
-                  </p>
-                </div>
-                <Badge variant="outline" className="border-slate-200 bg-white text-slate-700">
-                  {selectedShift ? 'Ativo' : 'Aguardando seleção'}
-                </Badge>
-              </div>
+          <aside className="p-4 sm:p-6">
+            <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
+              <p className="text-sm font-semibold text-slate-950">Inspeção do plantão</p>
 
               {feedback ? (
                 <div
@@ -691,66 +590,36 @@ export function ScheduleOperationsWorkspace({
 
               {selectedShift ? (
                 <>
-                  <div className="mt-4 rounded-[24px] border border-slate-200 bg-white p-4">
-                    <div className="flex items-center justify-between gap-3">
+                  <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
+                    <div className="flex items-center justify-between gap-2">
                       <div>
-                        <p className="text-lg font-semibold text-slate-950">
-                          {formatDate(selectedShift.date)} · {selectedShift.startTime} às {selectedShift.endTime}
+                        <p className="text-sm font-semibold text-slate-950">
+                          {selectedShift.startTime} às {selectedShift.endTime}
                         </p>
-                        <p className="mt-1 text-xs text-slate-500">
-                          {locationNameById.get(selectedShift.locationId) ??
-                            selectedShift.location?.name ??
-                            'Local não informado'}
+                        <p className="mt-0.5 text-xs text-slate-500">
+                          {formatDate(selectedShift.date)} · {locationNameById.get(selectedShift.locationId) ?? selectedShift.location?.name ?? 'Local não informado'}
+                          {selectedShift.source === 'EXTRA' ? ' · Extra' : ''}
                         </p>
                       </div>
-                      <Badge
-                        className={cn(
-                          selectedShift.source === 'EXTRA'
-                            ? 'border-amber-200 bg-amber-50 text-amber-700'
-                            : 'border-slate-200 bg-slate-100 text-slate-700',
-                        )}
-                      >
-                        {selectedShift.source === 'EXTRA' ? 'Extra' : 'Base'}
-                      </Badge>
                     </div>
 
-                    <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                      <div className="rounded-2xl border border-slate-100 bg-slate-50 px-3 py-3">
-                        <p className="text-[11px] uppercase tracking-[0.2em] text-slate-500">Cobertura</p>
-                        <p className="mt-2 text-lg font-semibold text-slate-950">{selectedShift.requiredCount}</p>
-                        <p className="text-xs text-slate-500">vagas totais</p>
-                      </div>
-                      <div className="rounded-2xl border border-slate-100 bg-slate-50 px-3 py-3">
-                        <p className="text-[11px] uppercase tracking-[0.2em] text-slate-500">Preenchido</p>
-                        <p className="mt-2 text-lg font-semibold text-slate-950">
-                          {getShiftConfirmations(selectedShift).length}
-                        </p>
-                        <p className="text-xs text-slate-500">médico(s)</p>
-                      </div>
-                      <div className="rounded-2xl border border-slate-100 bg-slate-50 px-3 py-3">
-                        <p className="text-[11px] uppercase tracking-[0.2em] text-slate-500">Valor</p>
-                        <p className="mt-2 text-lg font-semibold text-slate-950">
-                          {formatCurrency(selectedShift.valuePerShift)}
-                        </p>
-                        <p className="text-xs text-slate-500">por plantão</p>
-                      </div>
+                    <div className="mt-3 flex items-center gap-3 text-xs">
+                      <span className="text-slate-500">
+                        {getShiftConfirmations(selectedShift).length}/{selectedShift.requiredCount} médicos
+                      </span>
+                      <span className="text-slate-300">·</span>
+                      <span className="font-medium text-slate-700">
+                        {formatCurrency(selectedShift.valuePerShift)}
+                      </span>
                     </div>
                   </div>
 
-                  <div className="mt-4 rounded-[24px] border border-slate-200 bg-white p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-sm font-semibold text-slate-950">Médicos designados</p>
-                        <p className="mt-1 text-xs text-slate-500">
-                          Remova daqui se precisar reequilibrar o dia.
-                        </p>
-                      </div>
-                      <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700">
-                        {getShiftConfirmations(selectedShift).length}
-                      </Badge>
-                    </div>
+                  <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="text-xs font-semibold text-slate-700">
+                      Designados ({getShiftConfirmations(selectedShift).length})
+                    </p>
 
-                    <div className="mt-4 space-y-3">
+                    <div className="mt-2 space-y-2">
                       {getShiftConfirmations(selectedShift).length > 0 ? (
                         getShiftConfirmations(selectedShift).map((confirmation) => {
                           const actionKey = `remove-${confirmation.id}`
@@ -758,62 +627,54 @@ export function ScheduleOperationsWorkspace({
                           return (
                             <div
                               key={confirmation.id}
-                              className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-3"
+                              className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2"
                             >
                               <div className="min-w-0">
                                 <p className="truncate text-sm font-medium text-slate-900">
                                   {confirmation.user?.name ?? confirmation.userId}
                                 </p>
-                                <p className="mt-1 truncate text-xs text-slate-500">
-                                  {confirmation.user?.specialty ?? 'Especialidade não informada'}
+                                <p className="truncate text-[11px] text-slate-500">
+                                  {confirmation.user?.specialty ?? ''}
                                   {confirmation.user?.crm ? ` · ${confirmation.user.crm}` : ''}
                                 </p>
                               </div>
                               <Button
                                 type="button"
                                 size="sm"
-                                variant="outline"
-                                className="gap-2"
+                                variant="ghost"
+                                className="h-7 gap-1.5 px-2 text-xs text-slate-500 hover:text-red-600"
                                 disabled={pendingActionKey === actionKey}
                                 onClick={() => void runUnassign(selectedShift, confirmation)}
                               >
-                                <UserMinus2 className="h-4 w-4" />
-                                {pendingActionKey === actionKey ? 'Removendo...' : 'Remover'}
+                                <UserMinus2 className="h-3.5 w-3.5" />
+                                {pendingActionKey === actionKey ? '...' : 'Remover'}
                               </Button>
                             </div>
                           )
                         })
                       ) : (
-                        <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-4 text-sm text-slate-500">
-                          Este plantão ainda não tem nenhum médico designado.
-                        </div>
+                        <p className="py-2 text-xs text-slate-400">
+                          Nenhum médico designado.
+                        </p>
                       )}
                     </div>
                   </div>
 
-                  <div className="mt-4 rounded-[24px] border border-slate-200 bg-white p-4">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-sm font-semibold text-slate-950">Banco de médicos</p>
-                        <p className="mt-1 text-xs text-slate-500">
-                          Conflitos de horário em outras escalas continuam sendo validados pela API.
-                        </p>
-                      </div>
-                      <Badge variant="outline" className="border-slate-200 bg-slate-50 text-slate-700">
-                        {professionalRows.length}
-                      </Badge>
-                    </div>
+                  <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
+                    <p className="text-xs font-semibold text-slate-700">
+                      Banco de médicos ({professionalRows.length})
+                    </p>
 
-                    <div className="mt-4">
+                    <div className="mt-2">
                       <Input
                         value={professionalSearch}
                         onChange={(event) => setProfessionalSearch(event.target.value)}
-                        placeholder="Buscar por nome, especialidade, CRM ou e-mail"
-                        className="h-11"
+                        placeholder="Buscar nome, CRM ou especialidade"
+                        className="h-9 text-xs"
                       />
                     </div>
 
-                    <div className="mt-4 space-y-3">
+                    <div className="mt-2 max-h-[360px] space-y-2 overflow-y-auto">
                       {professionalRows.length > 0 ? (
                         professionalRows.map(({ professional, confirmation, isAssigned }) => {
                           const assignKey = `assign-${selectedShift.id}-${professional.userId}`
@@ -823,56 +684,54 @@ export function ScheduleOperationsWorkspace({
                           return (
                             <div
                               key={professional.userId}
-                              className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-slate-50/70 px-3 py-3"
+                              className="flex items-center gap-2.5 rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2"
                             >
-                              <Avatar className="h-11 w-11 border border-slate-200">
-                                <AvatarFallback className="bg-slate-900 text-xs font-semibold text-white">
+                              <Avatar className="h-9 w-9 border border-slate-200">
+                                <AvatarFallback className="bg-slate-900 text-[10px] font-semibold text-white">
                                   {getInitials(professional.name)}
                                 </AvatarFallback>
                               </Avatar>
 
                               <div className="min-w-0 flex-1">
-                                <div className="flex flex-wrap items-center gap-2">
+                                <div className="flex items-center gap-1.5">
                                   <p className="truncate text-sm font-medium text-slate-900">
                                     {professional.name}
                                   </p>
-                                  {isAssigned ? (
-                                    <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700">
-                                      Já designado
-                                    </Badge>
-                                  ) : null}
+                                  {isAssigned && (
+                                    <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                                      Alocado
+                                    </span>
+                                  )}
                                 </div>
-                                <p className="mt-1 truncate text-xs text-slate-500">
+                                <p className="truncate text-[11px] text-slate-500">
                                   {professional.specialty} · {professional.crm}
                                 </p>
-                                <p className="mt-1 truncate text-xs text-slate-400">{professional.email}</p>
                               </div>
 
                               {isAssigned && confirmation ? (
                                 <Button
                                   type="button"
                                   size="sm"
-                                  variant="outline"
-                                  className="gap-2"
+                                  variant="ghost"
+                                  className="h-7 gap-1 px-2 text-xs text-slate-500 hover:text-red-600"
                                   disabled={pendingActionKey === `remove-${confirmation.id}`}
                                   onClick={() => void runUnassign(selectedShift, confirmation)}
                                 >
-                                  <UserMinus2 className="h-4 w-4" />
-                                  Remover
+                                  <UserMinus2 className="h-3.5 w-3.5" />
                                 </Button>
                               ) : (
                                 <Button
                                   type="button"
                                   size="sm"
-                                  className="gap-2 bg-slate-900 text-white hover:bg-slate-800"
+                                  className="h-7 gap-1 bg-slate-900 px-2.5 text-xs text-white hover:bg-slate-800"
                                   disabled={shiftIsFull || pendingActionKey === assignKey}
                                   onClick={() => void runAssign(selectedShift, professional)}
                                 >
-                                  <UserPlus2 className="h-4 w-4" />
+                                  <UserPlus2 className="h-3.5 w-3.5" />
                                   {pendingActionKey === assignKey
-                                    ? 'Designando...'
+                                    ? '...'
                                     : shiftIsFull
-                                      ? 'Plantão completo'
+                                      ? 'Cheio'
                                       : 'Designar'}
                                 </Button>
                               )}
@@ -880,36 +739,18 @@ export function ScheduleOperationsWorkspace({
                           )
                         })
                       ) : (
-                        <div className="rounded-2xl border border-dashed border-slate-200 bg-slate-50 px-4 py-4 text-sm text-slate-500">
-                          Nenhum profissional encontrado com esse filtro.
-                        </div>
+                        <p className="py-2 text-xs text-slate-400">
+                          Nenhum profissional encontrado.
+                        </p>
                       )}
                     </div>
                   </div>
                 </>
               ) : (
-                <div className="mt-4 rounded-[24px] border border-dashed border-slate-200 bg-slate-50 px-4 py-5 text-sm text-slate-500">
-                  Escolha um dia no calendário e depois um plantão para abrir a alocação médica.
+                <div className="mt-3 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-4 text-xs text-slate-400">
+                  Selecione um dia e um plantão para alocar médicos.
                 </div>
               )}
-            </div>
-
-            <div className="mt-4 rounded-[24px] border border-slate-200 bg-white p-4">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-950">
-                <Stethoscope className="h-4 w-4 text-brand-600" />
-                Leitura rápida do mês
-              </div>
-              <div className="mt-3 space-y-2 text-sm text-slate-600">
-                <p>
-                  Dias clicáveis mostram instantaneamente quem está de plantão sem precisar abrir outra rota.
-                </p>
-                <p>
-                  Plantões extras aparecem marcados para destacar reforços pontuais e sobrecargas operacionais.
-                </p>
-                <p>
-                  O painel foi desenhado para a gestão montar a escala e já sair distribuindo cobertura logo em seguida.
-                </p>
-              </div>
             </div>
           </aside>
         </div>
