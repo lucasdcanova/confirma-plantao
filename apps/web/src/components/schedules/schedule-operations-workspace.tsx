@@ -24,7 +24,6 @@ import {
   UserPlus2,
 } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { cn, formatCurrency, formatDate, getInitials } from '@/lib/utils'
@@ -331,428 +330,448 @@ export function ScheduleOperationsWorkspace({
           </div>
         </div>
 
-        <div className="grid gap-0 xl:grid-cols-[1.45fr_0.95fr]">
-          <div className="border-b border-slate-200/80 p-4 sm:p-6 xl:border-b-0 xl:border-r">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="h-8 w-8"
-                  onClick={() => setCurrentMonth((value) => subMonths(value, 1))}
+        {/* Calendar — full width */}
+        <div className="p-4 sm:p-6">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-1">
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="h-9 w-9"
+                onClick={() => setCurrentMonth((value) => subMonths(value, 1))}
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </Button>
+              <p className="min-w-[180px] text-center text-base font-bold capitalize text-slate-900">
+                {format(currentMonth, "MMMM 'de' yyyy", { locale: ptBR })}
+              </p>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                className="h-9 w-9"
+                onClick={() => setCurrentMonth((value) => addMonths(value, 1))}
+              >
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+
+          <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+            <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
+              {WEEKDAYS.map((weekday) => (
+                <div
+                  key={weekday}
+                  className="px-1 py-2.5 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500"
                 >
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <p className="min-w-[160px] text-center text-sm font-semibold capitalize text-slate-900">
-                  {format(currentMonth, "MMMM 'de' yyyy", { locale: ptBR })}
-                </p>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="h-8 w-8"
-                  onClick={() => setCurrentMonth((value) => addMonths(value, 1))}
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
+                  {weekday}
+                </div>
+              ))}
             </div>
 
-            <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white">
-              <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/60">
-                {WEEKDAYS.map((weekday) => (
-                  <div
-                    key={weekday}
-                    className="px-1 py-2 text-center text-[10px] font-semibold uppercase tracking-wider text-slate-400"
-                  >
-                    {weekday}
-                  </div>
-                ))}
-              </div>
+            <div className="grid grid-cols-7">
+              {calendarGridDays.map((day) => {
+                const key = format(day, 'yyyy-MM-dd')
+                const dayShifts = shiftsByDay.get(key) ?? []
+                const dailySlots = dayShifts.reduce((acc, shift) => acc + shift.requiredCount, 0)
+                const dailyFilled = dayShifts.reduce(
+                  (acc, shift) => acc + getShiftConfirmations(shift).length,
+                  0,
+                )
+                const dailyDoctors = Array.from(
+                  new Set(
+                    dayShifts.flatMap((shift) =>
+                      getShiftConfirmations(shift).map(
+                        (confirmation) => confirmation.user?.name ?? confirmation.userId,
+                      ),
+                    ),
+                  ),
+                )
+                const selected = selectedDate ? isSameDay(day, selectedDate) : false
+                const fillPercent = dailySlots > 0 ? Math.min(100, (dailyFilled / dailySlots) * 100) : 0
+                const hasGap = dailySlots > 0 && dailyFilled < dailySlots
 
-              <div className="grid grid-cols-7">
-                {calendarGridDays.map((day) => {
-                  const key = format(day, 'yyyy-MM-dd')
-                  const dayShifts = shiftsByDay.get(key) ?? []
-                  const dailySlots = dayShifts.reduce((acc, shift) => acc + shift.requiredCount, 0)
-                  const dailyFilled = dayShifts.reduce(
-                    (acc, shift) => acc + getShiftConfirmations(shift).length,
-                    0,
-                  )
-                  const selected = selectedDate ? isSameDay(day, selectedDate) : false
-                  const fillPercent = dailySlots > 0 ? Math.min(100, (dailyFilled / dailySlots) * 100) : 0
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => {
+                      setSelectedDateKey(key)
+                      const nextShift =
+                        dayShifts.find(
+                          (shift) => getShiftConfirmations(shift).length < shift.requiredCount,
+                        ) ?? dayShifts[0]
+                      setSelectedShiftId(nextShift?.id ?? null)
+                    }}
+                    className={cn(
+                      'group relative flex min-h-[96px] flex-col border-b border-r border-slate-100 p-2 text-left transition-colors sm:min-h-[110px] sm:p-2.5',
+                      !isSameMonth(day, currentMonth) && 'bg-slate-50/40 opacity-40',
+                      selected && 'bg-brand-600 text-white',
+                      !selected && isSameMonth(day, currentMonth) && 'hover:bg-brand-50/50',
+                    )}
+                  >
+                    {/* Day number */}
+                    <div className="flex items-center justify-between">
+                      <span
+                        className={cn(
+                          'inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold',
+                          selected
+                            ? 'bg-white text-brand-700'
+                            : isToday(day)
+                              ? 'bg-brand-600 text-white'
+                              : 'text-slate-800',
+                        )}
+                      >
+                        {format(day, 'd')}
+                      </span>
+
+                      {dayShifts.length > 0 && (
+                        <span
+                          className={cn(
+                            'rounded-md px-1.5 py-0.5 text-[10px] font-semibold',
+                            selected
+                              ? 'bg-white/20 text-white'
+                              : hasGap
+                                ? 'bg-amber-100 text-amber-800'
+                                : 'bg-emerald-100 text-emerald-800',
+                          )}
+                        >
+                          {dailyFilled}/{dailySlots}
+                        </span>
+                      )}
+                    </div>
+
+                    {/* Shift info */}
+                    {dayShifts.length > 0 ? (
+                      <div className="mt-auto space-y-1.5">
+                        {/* Progress bar */}
+                        <div className={cn(
+                          'h-1.5 overflow-hidden rounded-full',
+                          selected ? 'bg-white/20' : 'bg-slate-200',
+                        )}>
+                          <div
+                            className={cn(
+                              'h-full rounded-full transition-all',
+                              selected
+                                ? 'bg-white'
+                                : fillPercent >= 100
+                                  ? 'bg-emerald-500'
+                                  : fillPercent > 0
+                                    ? 'bg-brand-500'
+                                    : 'bg-slate-300',
+                            )}
+                            style={{ width: `${fillPercent}%` }}
+                          />
+                        </div>
+
+                        {/* Doctor names */}
+                        <div className="flex flex-wrap gap-1">
+                          {dailyDoctors.slice(0, 2).map((doctor) => (
+                            <span
+                              key={`${key}-${doctor}`}
+                              className={cn(
+                                'truncate rounded px-1 py-0.5 text-[9px] font-medium leading-tight sm:text-[10px]',
+                                selected
+                                  ? 'bg-white/15 text-white'
+                                  : 'bg-slate-100 text-slate-600',
+                              )}
+                            >
+                              {doctor.split(' ')[0]}
+                            </span>
+                          ))}
+                          {dailyDoctors.length > 2 && (
+                            <span
+                              className={cn(
+                                'rounded px-1 py-0.5 text-[9px] font-medium sm:text-[10px]',
+                                selected ? 'text-white/70' : 'text-slate-400',
+                              )}
+                            >
+                              +{dailyDoctors.length - 2}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ) : isSameMonth(day, currentMonth) ? (
+                      <p className={cn(
+                        'mt-auto text-[10px]',
+                        selected ? 'text-white/50' : 'text-slate-300',
+                      )}>
+                        —
+                      </p>
+                    ) : null}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Shift details + Inspection — below calendar */}
+        <div className="grid gap-0 border-t border-slate-200/80 lg:grid-cols-[1.1fr_1fr]">
+          {/* Left: selected day shifts */}
+          <div className="border-b border-slate-200/80 p-4 sm:p-6 lg:border-b-0 lg:border-r">
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-sm font-bold text-slate-950">
+                {selectedDateKey ? formatDate(selectedDateKey) : 'Selecione um dia'}
+              </p>
+              {selectedDateKey && selectedDayShifts.length > 0 ? (
+                <span className="text-xs text-slate-500">
+                  {selectedDayShifts.length} plantão{selectedDayShifts.length > 1 ? 's' : ''}
+                </span>
+              ) : null}
+            </div>
+
+            <div className="mt-3 space-y-2">
+              {selectedDayShifts.length > 0 ? (
+                selectedDayShifts.map((shift) => {
+                  const confirmations = getShiftConfirmations(shift)
+                  const slotsLeft = Math.max(0, shift.requiredCount - confirmations.length)
+                  const fillRatio = getShiftFillRatio(shift)
+                  const selected = selectedShift?.id === shift.id
 
                   return (
                     <button
-                      key={key}
+                      key={shift.id}
                       type="button"
-                      onClick={() => {
-                        setSelectedDateKey(key)
-                        const nextShift =
-                          dayShifts.find(
-                            (shift) => getShiftConfirmations(shift).length < shift.requiredCount,
-                          ) ?? dayShifts[0]
-                        setSelectedShiftId(nextShift?.id ?? null)
-                      }}
+                      onClick={() => setSelectedShiftId(shift.id)}
                       className={cn(
-                        'flex min-h-[72px] flex-col justify-between border-b border-r border-slate-100 p-1.5 text-left transition-colors sm:min-h-[88px] sm:p-2',
-                        !isSameMonth(day, currentMonth) && 'bg-slate-50/50 text-slate-300',
-                        selected && 'bg-slate-900 text-white',
-                        !selected && isSameMonth(day, currentMonth) && 'hover:bg-slate-50',
+                        'w-full rounded-xl border p-3 text-left transition',
+                        selected
+                          ? 'border-brand-600 bg-brand-600 text-white shadow-brand'
+                          : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm',
                       )}
                     >
-                      <div className="flex items-center justify-between">
-                        <span
-                          className={cn(
-                            'inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold',
-                            selected
-                              ? 'bg-white/20 text-white'
-                              : isToday(day)
-                                ? 'bg-brand-600 text-white'
-                                : '',
-                          )}
-                        >
-                          {format(day, 'd')}
-                        </span>
-
-                        {dayShifts.length > 0 && (
-                          <span
-                            className={cn(
-                              'text-[10px] font-medium',
-                              selected ? 'text-white/80' : 'text-slate-500',
-                            )}
-                          >
-                            {dailyFilled}/{dailySlots}
-                          </span>
-                        )}
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-base font-bold">
+                            {shift.startTime} – {shift.endTime}
+                          </p>
+                          <p className={cn('mt-0.5 text-xs', selected ? 'text-white/75' : 'text-slate-500')}>
+                            {locationNameById.get(shift.locationId) ?? shift.location?.name ?? '—'}
+                            {shift.source === 'EXTRA' ? ' · Extra' : ''}
+                          </p>
+                        </div>
+                        <div className="text-right">
+                          <p className={cn('text-sm font-bold', selected ? 'text-white' : 'text-slate-900')}>
+                            {confirmations.length}/{shift.requiredCount}
+                          </p>
+                          <p className={cn('text-[11px]', selected ? 'text-white/70' : 'text-slate-500')}>
+                            {slotsLeft > 0 ? `${slotsLeft} vaga${slotsLeft > 1 ? 's' : ''}` : 'Completo'}
+                          </p>
+                        </div>
                       </div>
 
-                      {dayShifts.length > 0 && (
-                        <div className="mt-auto space-y-1">
-                          <div className="h-1 overflow-hidden rounded-full bg-slate-200/60">
-                            <div
+                      <div className={cn('mt-3 h-1.5 overflow-hidden rounded-full', selected ? 'bg-white/20' : 'bg-slate-100')}>
+                        <div
+                          className={cn(
+                            'h-full rounded-full transition-all',
+                            selected ? 'bg-white' : fillRatio >= 1 ? 'bg-emerald-500' : 'bg-brand-500',
+                          )}
+                          style={{ width: `${fillRatio * 100}%` }}
+                        />
+                      </div>
+
+                      {confirmations.length > 0 && (
+                        <div className="mt-2.5 flex flex-wrap gap-1.5">
+                          {confirmations.map((confirmation) => (
+                            <span
+                              key={confirmation.id}
                               className={cn(
-                                'h-full rounded-full transition-all',
-                                selected
-                                  ? 'bg-white'
-                                  : fillPercent >= 100
-                                    ? 'bg-emerald-500'
-                                    : fillPercent > 0
-                                      ? 'bg-brand-500'
-                                      : 'bg-slate-300',
+                                'rounded-md px-2 py-0.5 text-[11px] font-medium',
+                                selected ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-700',
                               )}
-                              style={{ width: `${fillPercent}%` }}
-                            />
-                          </div>
-                          <p className={cn(
-                            'truncate text-[10px]',
-                            selected ? 'text-white/70' : 'text-slate-400',
-                          )}>
-                            {dayShifts.length} plantão{dayShifts.length > 1 ? 's' : ''}
-                          </p>
+                            >
+                              {confirmation.user?.name ?? confirmation.userId}
+                            </span>
+                          ))}
                         </div>
                       )}
                     </button>
                   )
-                })}
-              </div>
-            </div>
-
-            <div className="mt-4 rounded-xl border border-slate-200 bg-white p-4">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-sm font-semibold text-slate-950">
-                  {selectedDateKey ? formatDate(selectedDateKey) : 'Selecione um dia'}
-                </p>
-                {selectedDateKey && selectedDayShifts.length > 0 ? (
-                  <span className="text-xs text-slate-500">
-                    {selectedDayShifts.length} plantão{selectedDayShifts.length > 1 ? 's' : ''}
-                  </span>
-                ) : null}
-              </div>
-
-              <div className="mt-4 space-y-3">
-                {selectedDayShifts.length > 0 ? (
-                  selectedDayShifts.map((shift) => {
-                    const confirmations = getShiftConfirmations(shift)
-                    const slotsLeft = Math.max(0, shift.requiredCount - confirmations.length)
-                    const fillRatio = getShiftFillRatio(shift)
-                    const selected = selectedShift?.id === shift.id
-
-                    return (
-                      <button
-                        key={shift.id}
-                        type="button"
-                        onClick={() => setSelectedShiftId(shift.id)}
-                        className={cn(
-                          'w-full rounded-xl border p-3 text-left transition',
-                          selected
-                            ? 'border-slate-900 bg-slate-900 text-white shadow-md'
-                            : 'border-slate-200 bg-slate-50/70 hover:border-slate-300 hover:bg-white',
-                        )}
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="text-base font-semibold">
-                                {shift.startTime} às {shift.endTime}
-                              </p>
-                              <Badge
-                                className={cn(
-                                  selected
-                                    ? 'border-white/15 bg-white/10 text-white'
-                                    : shift.source === 'EXTRA'
-                                      ? 'border-amber-200 bg-amber-50 text-amber-700'
-                                      : 'border-slate-200 bg-white text-slate-600',
-                                )}
-                              >
-                                {shift.source === 'EXTRA' ? 'Turno extra' : 'Plantão base'}
-                              </Badge>
-                            </div>
-                            <p className={cn('mt-1 text-xs', selected ? 'text-white/70' : 'text-slate-500')}>
-                              {locationNameById.get(shift.locationId) ?? shift.location?.name ?? 'Local não informado'}
-                            </p>
-                          </div>
-
-                          <div className="text-right">
-                            <p className={cn('text-sm font-semibold', selected ? 'text-white' : 'text-slate-900')}>
-                              {confirmations.length}/{shift.requiredCount} médicos
-                            </p>
-                            <p className={cn('text-xs', selected ? 'text-white/70' : 'text-slate-500')}>
-                              {slotsLeft > 0 ? `${slotsLeft} vaga(s) abertas` : 'Escala completa'}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="mt-4 h-2 overflow-hidden rounded-full bg-black/10">
-                          <div
-                            className={cn(
-                              'h-full rounded-full',
-                              selected ? 'bg-white' : fillRatio >= 1 ? 'bg-emerald-500' : 'bg-brand-600',
-                            )}
-                            style={{ width: `${fillRatio * 100}%` }}
-                          />
-                        </div>
-
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          {confirmations.length > 0 ? (
-                            confirmations.map((confirmation) => (
-                              <span
-                                key={confirmation.id}
-                                className={cn(
-                                  'rounded-full px-2.5 py-1 text-[11px]',
-                                  selected ? 'bg-white/12 text-white' : 'bg-white text-slate-700',
-                                )}
-                              >
-                                {confirmation.user?.name ?? confirmation.userId}
-                              </span>
-                            ))
-                          ) : (
-                            <span
-                              className={cn(
-                                'rounded-full px-2.5 py-1 text-[11px]',
-                                selected ? 'bg-white/10 text-white/75' : 'bg-white text-slate-500',
-                              )}
-                            >
-                              Nenhum médico designado ainda
-                            </span>
-                          )}
-                        </div>
-                      </button>
-                    )
-                  })
-                ) : (
-                  <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-4 text-xs text-slate-400">
-                    Selecione um dia no calendário acima.
-                  </div>
-                )}
-              </div>
+                })
+              ) : (
+                <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-6 text-center text-xs text-slate-400">
+                  Selecione um dia no calendário acima.
+                </div>
+              )}
             </div>
           </div>
 
-          <aside className="p-4 sm:p-6">
-            <div className="rounded-xl border border-slate-200 bg-slate-50/50 p-4">
-              <p className="text-sm font-semibold text-slate-950">Inspeção do plantão</p>
+          {/* Right: inspection + allocation */}
+          <div className="p-4 sm:p-6">
+            {feedback ? (
+              <div
+                className={cn(
+                  'mb-4 flex items-start gap-2 rounded-xl border px-3 py-2.5 text-sm',
+                  feedback.tone === 'success'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                    : 'border-red-200 bg-red-50 text-red-700',
+                )}
+              >
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{feedback.message}</span>
+              </div>
+            ) : null}
 
-              {feedback ? (
-                <div
-                  className={cn(
-                    'mt-4 flex items-start gap-2 rounded-2xl border px-3 py-3 text-sm',
-                    feedback.tone === 'success'
-                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                      : 'border-red-200 bg-red-50 text-red-700',
-                  )}
-                >
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                  <span>{feedback.message}</span>
+            {selectedShift ? (
+              <div className="space-y-4">
+                {/* Shift summary */}
+                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-bold text-slate-900">
+                      {selectedShift.startTime} – {selectedShift.endTime}
+                    </p>
+                    <span className="text-xs font-medium text-slate-600">
+                      {formatCurrency(selectedShift.valuePerShift)}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    {formatDate(selectedShift.date)} · {getShiftConfirmations(selectedShift).length}/{selectedShift.requiredCount} médicos
+                    {selectedShift.source === 'EXTRA' ? ' · Extra' : ''}
+                  </p>
                 </div>
-              ) : null}
 
-              {selectedShift ? (
-                <>
-                  <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-semibold text-slate-950">
-                          {selectedShift.startTime} às {selectedShift.endTime}
-                        </p>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          {formatDate(selectedShift.date)} · {locationNameById.get(selectedShift.locationId) ?? selectedShift.location?.name ?? 'Local não informado'}
-                          {selectedShift.source === 'EXTRA' ? ' · Extra' : ''}
-                        </p>
-                      </div>
-                    </div>
+                {/* Assigned doctors */}
+                <div>
+                  <p className="text-xs font-semibold text-slate-700">
+                    Designados ({getShiftConfirmations(selectedShift).length})
+                  </p>
 
-                    <div className="mt-3 flex items-center gap-3 text-xs">
-                      <span className="text-slate-500">
-                        {getShiftConfirmations(selectedShift).length}/{selectedShift.requiredCount} médicos
-                      </span>
-                      <span className="text-slate-300">·</span>
-                      <span className="font-medium text-slate-700">
-                        {formatCurrency(selectedShift.valuePerShift)}
-                      </span>
-                    </div>
+                  <div className="mt-2 space-y-1.5">
+                    {getShiftConfirmations(selectedShift).length > 0 ? (
+                      getShiftConfirmations(selectedShift).map((confirmation) => {
+                        const actionKey = `remove-${confirmation.id}`
+
+                        return (
+                          <div
+                            key={confirmation.id}
+                            className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-white px-2.5 py-2"
+                          >
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-medium text-slate-900">
+                                {confirmation.user?.name ?? confirmation.userId}
+                              </p>
+                              <p className="truncate text-[11px] text-slate-500">
+                                {confirmation.user?.specialty ?? ''}
+                                {confirmation.user?.crm ? ` · ${confirmation.user.crm}` : ''}
+                              </p>
+                            </div>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 gap-1.5 px-2 text-xs text-slate-500 hover:text-red-600"
+                              disabled={pendingActionKey === actionKey}
+                              onClick={() => void runUnassign(selectedShift, confirmation)}
+                            >
+                              <UserMinus2 className="h-3.5 w-3.5" />
+                              {pendingActionKey === actionKey ? '...' : 'Remover'}
+                            </Button>
+                          </div>
+                        )
+                      })
+                    ) : (
+                      <p className="py-2 text-xs text-slate-400">
+                        Nenhum médico designado.
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Doctor pool */}
+                <div>
+                  <p className="text-xs font-semibold text-slate-700">
+                    Banco de médicos ({professionalRows.length})
+                  </p>
+
+                  <div className="mt-2">
+                    <Input
+                      value={professionalSearch}
+                      onChange={(event) => setProfessionalSearch(event.target.value)}
+                      placeholder="Buscar nome, CRM ou especialidade"
+                      className="h-9 text-xs"
+                    />
                   </div>
 
-                  <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
-                    <p className="text-xs font-semibold text-slate-700">
-                      Designados ({getShiftConfirmations(selectedShift).length})
-                    </p>
+                  <div className="mt-2 max-h-[400px] space-y-1.5 overflow-y-auto">
+                    {professionalRows.length > 0 ? (
+                      professionalRows.map(({ professional, confirmation, isAssigned }) => {
+                        const assignKey = `assign-${selectedShift.id}-${professional.userId}`
+                        const shiftIsFull =
+                          getShiftConfirmations(selectedShift).length >= selectedShift.requiredCount
 
-                    <div className="mt-2 space-y-2">
-                      {getShiftConfirmations(selectedShift).length > 0 ? (
-                        getShiftConfirmations(selectedShift).map((confirmation) => {
-                          const actionKey = `remove-${confirmation.id}`
+                        return (
+                          <div
+                            key={professional.userId}
+                            className="flex items-center gap-2.5 rounded-lg border border-slate-100 bg-white px-2.5 py-2"
+                          >
+                            <Avatar className="h-9 w-9 shrink-0 border border-slate-200">
+                              <AvatarFallback className="bg-slate-900 text-[10px] font-semibold text-white">
+                                {getInitials(professional.name)}
+                              </AvatarFallback>
+                            </Avatar>
 
-                          return (
-                            <div
-                              key={confirmation.id}
-                              className="flex items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2"
-                            >
-                              <div className="min-w-0">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-1.5">
                                 <p className="truncate text-sm font-medium text-slate-900">
-                                  {confirmation.user?.name ?? confirmation.userId}
+                                  {professional.name}
                                 </p>
-                                <p className="truncate text-[11px] text-slate-500">
-                                  {confirmation.user?.specialty ?? ''}
-                                  {confirmation.user?.crm ? ` · ${confirmation.user.crm}` : ''}
-                                </p>
+                                {isAssigned && (
+                                  <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
+                                    Alocado
+                                  </span>
+                                )}
                               </div>
+                              <p className="truncate text-[11px] text-slate-500">
+                                {professional.specialty} · {professional.crm}
+                              </p>
+                            </div>
+
+                            {isAssigned && confirmation ? (
                               <Button
                                 type="button"
                                 size="sm"
                                 variant="ghost"
-                                className="h-7 gap-1.5 px-2 text-xs text-slate-500 hover:text-red-600"
-                                disabled={pendingActionKey === actionKey}
+                                className="h-7 gap-1 px-2 text-xs text-slate-500 hover:text-red-600"
+                                disabled={pendingActionKey === `remove-${confirmation.id}`}
                                 onClick={() => void runUnassign(selectedShift, confirmation)}
                               >
                                 <UserMinus2 className="h-3.5 w-3.5" />
-                                {pendingActionKey === actionKey ? '...' : 'Remover'}
                               </Button>
-                            </div>
-                          )
-                        })
-                      ) : (
-                        <p className="py-2 text-xs text-slate-400">
-                          Nenhum médico designado.
-                        </p>
-                      )}
-                    </div>
+                            ) : (
+                              <Button
+                                type="button"
+                                size="sm"
+                                className="h-7 gap-1 bg-slate-900 px-2.5 text-xs text-white hover:bg-slate-800"
+                                disabled={shiftIsFull || pendingActionKey === assignKey}
+                                onClick={() => void runAssign(selectedShift, professional)}
+                              >
+                                <UserPlus2 className="h-3.5 w-3.5" />
+                                {pendingActionKey === assignKey
+                                  ? '...'
+                                  : shiftIsFull
+                                    ? 'Cheio'
+                                    : 'Designar'}
+                              </Button>
+                            )}
+                          </div>
+                        )
+                      })
+                    ) : (
+                      <p className="py-2 text-xs text-slate-400">
+                        Nenhum profissional encontrado.
+                      </p>
+                    )}
                   </div>
-
-                  <div className="mt-3 rounded-xl border border-slate-200 bg-white p-3">
-                    <p className="text-xs font-semibold text-slate-700">
-                      Banco de médicos ({professionalRows.length})
-                    </p>
-
-                    <div className="mt-2">
-                      <Input
-                        value={professionalSearch}
-                        onChange={(event) => setProfessionalSearch(event.target.value)}
-                        placeholder="Buscar nome, CRM ou especialidade"
-                        className="h-9 text-xs"
-                      />
-                    </div>
-
-                    <div className="mt-2 max-h-[360px] space-y-2 overflow-y-auto">
-                      {professionalRows.length > 0 ? (
-                        professionalRows.map(({ professional, confirmation, isAssigned }) => {
-                          const assignKey = `assign-${selectedShift.id}-${professional.userId}`
-                          const shiftIsFull =
-                            getShiftConfirmations(selectedShift).length >= selectedShift.requiredCount
-
-                          return (
-                            <div
-                              key={professional.userId}
-                              className="flex items-center gap-2.5 rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2"
-                            >
-                              <Avatar className="h-9 w-9 border border-slate-200">
-                                <AvatarFallback className="bg-slate-900 text-[10px] font-semibold text-white">
-                                  {getInitials(professional.name)}
-                                </AvatarFallback>
-                              </Avatar>
-
-                              <div className="min-w-0 flex-1">
-                                <div className="flex items-center gap-1.5">
-                                  <p className="truncate text-sm font-medium text-slate-900">
-                                    {professional.name}
-                                  </p>
-                                  {isAssigned && (
-                                    <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700">
-                                      Alocado
-                                    </span>
-                                  )}
-                                </div>
-                                <p className="truncate text-[11px] text-slate-500">
-                                  {professional.specialty} · {professional.crm}
-                                </p>
-                              </div>
-
-                              {isAssigned && confirmation ? (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-7 gap-1 px-2 text-xs text-slate-500 hover:text-red-600"
-                                  disabled={pendingActionKey === `remove-${confirmation.id}`}
-                                  onClick={() => void runUnassign(selectedShift, confirmation)}
-                                >
-                                  <UserMinus2 className="h-3.5 w-3.5" />
-                                </Button>
-                              ) : (
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  className="h-7 gap-1 bg-slate-900 px-2.5 text-xs text-white hover:bg-slate-800"
-                                  disabled={shiftIsFull || pendingActionKey === assignKey}
-                                  onClick={() => void runAssign(selectedShift, professional)}
-                                >
-                                  <UserPlus2 className="h-3.5 w-3.5" />
-                                  {pendingActionKey === assignKey
-                                    ? '...'
-                                    : shiftIsFull
-                                      ? 'Cheio'
-                                      : 'Designar'}
-                                </Button>
-                              )}
-                            </div>
-                          )
-                        })
-                      ) : (
-                        <p className="py-2 text-xs text-slate-400">
-                          Nenhum profissional encontrado.
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                </>
-              ) : (
-                <div className="mt-3 rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-4 text-xs text-slate-400">
-                  Selecione um dia e um plantão para alocar médicos.
                 </div>
-              )}
-            </div>
-          </aside>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50 px-4 py-8 text-center text-xs text-slate-400">
+                Selecione um dia e um plantão para alocar médicos.
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </section>
