@@ -5,6 +5,7 @@ import { Check, CreditCard, Loader2, ShieldCheck, Sparkles } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
+import { PageTransition } from '@/components/shared/page-transition'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { getApiClient } from '@/lib/api'
@@ -277,6 +278,7 @@ export default function SubscriptionPage() {
         subtitle="Controle do plano, limites e aquisição com Stripe"
       />
 
+      <PageTransition>
       <div className="space-y-6 p-4 sm:p-6">
         <section className="border-border bg-card shadow-card rounded-2xl border p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -442,6 +444,7 @@ export default function SubscriptionPage() {
           </p>
         </section>
       </div>
+      </PageTransition>
     </>
   )
 }

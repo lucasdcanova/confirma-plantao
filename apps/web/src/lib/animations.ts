@@ -73,3 +73,15 @@ export const counterVariants: Variants = {
   initial: { opacity: 0, y: 8 },
   animate: { opacity: 1, y: 0, transition: { ...motionBase, delay: 0.08 } },
 }
+
+export const tabContentVariants: Variants = {
+  initial: { opacity: 0, y: 8 },
+  animate: { opacity: 1, y: 0, transition: motionBase },
+  exit: { opacity: 0, y: -6, transition: motionFast },
+}
+
+export const tabIndicatorTransition: Transition = {
+  type: 'spring',
+  stiffness: 380,
+  damping: 32,
+}
