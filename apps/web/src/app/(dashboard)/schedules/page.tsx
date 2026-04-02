@@ -30,6 +30,7 @@ export default function SchedulesPage() {
 
   useEffect(() => {
     if (!isAuthenticated || !accessToken) return
+    if (hasFetched) return
 
     let cancelled = false
 
@@ -59,7 +60,7 @@ export default function SchedulesPage() {
     return () => {
       cancelled = true
     }
-  }, [accessToken, isAuthenticated, setSchedules])
+  }, [accessToken, hasFetched, isAuthenticated, setSchedules])
 
   const locationNameById = useMemo(
     () => new Map(locations.map((location) => [location.id, location.name])),
