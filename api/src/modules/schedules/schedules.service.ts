@@ -340,49 +340,52 @@ export class SchedulesService {
       shiftDurationHours: dto.shiftDurationHours ?? null,
     })
 
-    const created = await this.prisma.$transaction(async (tx) => {
-      const schedule = await tx.schedule.create({
-        data: {
-          organizationId,
+    const created = await this.prisma.$transaction(
+      async (tx) => {
+        const schedule = await tx.schedule.create({
+          data: {
+            organizationId,
+            locationId: dto.locationId,
+            title: dto.title,
+            description: dto.description,
+            startDate: new Date(dto.startDate),
+            endDate: new Date(endDate),
+            coverageMode,
+            coverageStartTime,
+            coverageEndTime,
+            shiftDurationHours: dto.shiftDurationHours,
+            professionalsPerShift: dto.professionalsPerShift,
+            shiftValue: dto.shiftValue ?? DEFAULT_SHIFT_VALUE,
+            requireSwapApproval: dto.requireSwapApproval ?? true,
+            geofenceLat: dto.geofenceLat,
+            geofenceLng: dto.geofenceLng,
+            geofenceRadiusMeters: dto.geofenceRadiusMeters,
+            geofenceAutoCheckInEnabled: dto.geofenceAutoCheckInEnabled ?? false,
+            geofenceLabel: dto.geofenceLabel,
+            status: 'DRAFT',
+          },
+        })
+
+        await this.syncBaseShifts(tx, {
+          scheduleId: schedule.id,
           locationId: dto.locationId,
-          title: dto.title,
-          description: dto.description,
-          startDate: new Date(dto.startDate),
-          endDate: new Date(endDate),
+          startDate: dto.startDate,
+          endDate,
           coverageMode,
           coverageStartTime,
           coverageEndTime,
-          shiftDurationHours: dto.shiftDurationHours,
-          professionalsPerShift: dto.professionalsPerShift,
+          shiftDurationHours: dto.shiftDurationHours ?? null,
+          professionalsPerShift: dto.professionalsPerShift ?? null,
           shiftValue: dto.shiftValue ?? DEFAULT_SHIFT_VALUE,
-          requireSwapApproval: dto.requireSwapApproval ?? true,
-          geofenceLat: dto.geofenceLat,
-          geofenceLng: dto.geofenceLng,
-          geofenceRadiusMeters: dto.geofenceRadiusMeters,
-          geofenceAutoCheckInEnabled: dto.geofenceAutoCheckInEnabled ?? false,
-          geofenceLabel: dto.geofenceLabel,
-          status: 'DRAFT',
-        },
-      })
+        })
 
-      await this.syncBaseShifts(tx, {
-        scheduleId: schedule.id,
-        locationId: dto.locationId,
-        startDate: dto.startDate,
-        endDate,
-        coverageMode,
-        coverageStartTime,
-        coverageEndTime,
-        shiftDurationHours: dto.shiftDurationHours ?? null,
-        professionalsPerShift: dto.professionalsPerShift ?? null,
-        shiftValue: dto.shiftValue ?? DEFAULT_SHIFT_VALUE,
-      })
-
-      return tx.schedule.findUniqueOrThrow({
-        where: { id: schedule.id },
-        include: SCHEDULE_DETAILS_INCLUDE,
-      })
-    })
+        return tx.schedule.findUniqueOrThrow({
+          where: { id: schedule.id },
+          include: SCHEDULE_DETAILS_INCLUDE,
+        })
+      },
+      { timeout: 30_000 },
+    )
 
     return created
   }
@@ -429,66 +432,71 @@ export class SchedulesService {
       shiftDurationHours: nextShiftDurationHours,
     })
 
-    const updated = await this.prisma.$transaction(async (tx) => {
-      await this.syncBaseShifts(tx, {
-        scheduleId: id,
-        locationId: nextLocationId,
-        startDate: nextStartDate,
-        endDate: nextEndDate,
-        coverageMode: nextCoverageMode,
-        coverageStartTime: nextCoverageStartTime,
-        coverageEndTime: nextCoverageEndTime,
-        shiftDurationHours: nextShiftDurationHours,
-        professionalsPerShift: nextProfessionalsPerShift,
-        shiftValue: nextShiftValue,
-      })
+    const updated = await this.prisma.$transaction(
+      async (tx) => {
+        await this.syncBaseShifts(tx, {
+          scheduleId: id,
+          locationId: nextLocationId,
+          startDate: nextStartDate,
+          endDate: nextEndDate,
+          coverageMode: nextCoverageMode,
+          coverageStartTime: nextCoverageStartTime,
+          coverageEndTime: nextCoverageEndTime,
+          shiftDurationHours: nextShiftDurationHours,
+          professionalsPerShift: nextProfessionalsPerShift,
+          shiftValue: nextShiftValue,
+        })
 
-      await tx.schedule.update({
-        where: { id },
-        data: {
-          ...(dto.locationId !== undefined && { locationId: dto.locationId }),
-          ...(dto.title !== undefined && { title: dto.title }),
-          ...(dto.description !== undefined && { description: dto.description }),
-          ...(dto.startDate !== undefined && { startDate: new Date(dto.startDate) }),
-          ...(dto.endDate !== undefined && { endDate: new Date(dto.endDate) }),
-          ...(dto.coverageMode !== undefined && { coverageMode: dto.coverageMode }),
-          ...(dto.coverageMode === ScheduleCoverageMode.FULL_DAY && {
-            coverageStartTime: null,
-            coverageEndTime: null,
-          }),
-          ...(dto.coverageMode === ScheduleCoverageMode.CUSTOM_WINDOW && {
-            coverageStartTime: dto.coverageStartTime,
-            coverageEndTime: dto.coverageEndTime,
-          }),
-          ...(dto.coverageMode === undefined &&
-            dto.coverageStartTime !== undefined && { coverageStartTime: dto.coverageStartTime }),
-          ...(dto.coverageMode === undefined &&
-            dto.coverageEndTime !== undefined && { coverageEndTime: dto.coverageEndTime }),
-          ...(dto.shiftDurationHours !== undefined && { shiftDurationHours: dto.shiftDurationHours }),
-          ...(dto.professionalsPerShift !== undefined && {
-            professionalsPerShift: dto.professionalsPerShift,
-          }),
-          ...(dto.shiftValue !== undefined && { shiftValue: dto.shiftValue }),
-          ...(dto.requireSwapApproval !== undefined && {
-            requireSwapApproval: dto.requireSwapApproval,
-          }),
-          ...(dto.geofenceLat !== undefined && { geofenceLat: dto.geofenceLat }),
-          ...(dto.geofenceLng !== undefined && { geofenceLng: dto.geofenceLng }),
-          ...(dto.geofenceRadiusMeters !== undefined && {
-            geofenceRadiusMeters: dto.geofenceRadiusMeters,
-          }),
-          ...(dto.geofenceAutoCheckInEnabled !== undefined && {
-            geofenceAutoCheckInEnabled: dto.geofenceAutoCheckInEnabled,
-          }),
-          ...(dto.geofenceLabel !== undefined && { geofenceLabel: dto.geofenceLabel }),
-        },
-      })
+        await tx.schedule.update({
+          where: { id },
+          data: {
+            ...(dto.locationId !== undefined && { locationId: dto.locationId }),
+            ...(dto.title !== undefined && { title: dto.title }),
+            ...(dto.description !== undefined && { description: dto.description }),
+            ...(dto.startDate !== undefined && { startDate: new Date(dto.startDate) }),
+            ...(dto.endDate !== undefined && { endDate: new Date(dto.endDate) }),
+            ...(dto.coverageMode !== undefined && { coverageMode: dto.coverageMode }),
+            ...(dto.coverageMode === ScheduleCoverageMode.FULL_DAY && {
+              coverageStartTime: null,
+              coverageEndTime: null,
+            }),
+            ...(dto.coverageMode === ScheduleCoverageMode.CUSTOM_WINDOW && {
+              coverageStartTime: dto.coverageStartTime,
+              coverageEndTime: dto.coverageEndTime,
+            }),
+            ...(dto.coverageMode === undefined &&
+              dto.coverageStartTime !== undefined && { coverageStartTime: dto.coverageStartTime }),
+            ...(dto.coverageMode === undefined &&
+              dto.coverageEndTime !== undefined && { coverageEndTime: dto.coverageEndTime }),
+            ...(dto.shiftDurationHours !== undefined && {
+              shiftDurationHours: dto.shiftDurationHours,
+            }),
+            ...(dto.professionalsPerShift !== undefined && {
+              professionalsPerShift: dto.professionalsPerShift,
+            }),
+            ...(dto.shiftValue !== undefined && { shiftValue: dto.shiftValue }),
+            ...(dto.requireSwapApproval !== undefined && {
+              requireSwapApproval: dto.requireSwapApproval,
+            }),
+            ...(dto.geofenceLat !== undefined && { geofenceLat: dto.geofenceLat }),
+            ...(dto.geofenceLng !== undefined && { geofenceLng: dto.geofenceLng }),
+            ...(dto.geofenceRadiusMeters !== undefined && {
+              geofenceRadiusMeters: dto.geofenceRadiusMeters,
+            }),
+            ...(dto.geofenceAutoCheckInEnabled !== undefined && {
+              geofenceAutoCheckInEnabled: dto.geofenceAutoCheckInEnabled,
+            }),
+            ...(dto.geofenceLabel !== undefined && { geofenceLabel: dto.geofenceLabel }),
+          },
+        })
 
-      return tx.schedule.findUniqueOrThrow({
-        where: { id },
-        include: SCHEDULE_DETAILS_INCLUDE,
-      })
-    })
+        return tx.schedule.findUniqueOrThrow({
+          where: { id },
+          include: SCHEDULE_DETAILS_INCLUDE,
+        })
+      },
+      { timeout: 30_000 },
+    )
 
     this.eventEmitter.emit('schedule.updated', { scheduleId: id, organizationId })
 
@@ -566,53 +574,56 @@ export class SchedulesService {
   async duplicate(id: string, organizationId: string) {
     const original = await this.findOne(id, organizationId)
 
-    const duplicated = await this.prisma.$transaction(async (tx) => {
-      const newSchedule = await tx.schedule.create({
-        data: {
-          organizationId,
-          locationId: original.locationId,
-          title: `${original.title} (Cópia)`,
-          description: original.description,
-          startDate: original.startDate,
-          endDate: original.endDate,
-          coverageMode: original.coverageMode,
-          coverageStartTime: original.coverageStartTime,
-          coverageEndTime: original.coverageEndTime,
-          shiftDurationHours: original.shiftDurationHours,
-          professionalsPerShift: original.professionalsPerShift,
-          shiftValue: original.shiftValue,
-          requireSwapApproval: original.requireSwapApproval,
-          geofenceLat: original.geofenceLat,
-          geofenceLng: original.geofenceLng,
-          geofenceRadiusMeters: original.geofenceRadiusMeters,
-          geofenceAutoCheckInEnabled: original.geofenceAutoCheckInEnabled,
-          geofenceLabel: original.geofenceLabel,
-          status: 'DRAFT',
-        },
-      })
-
-      if (original.shifts && original.shifts.length > 0) {
-        await tx.shift.createMany({
-          data: original.shifts.map((shift) => ({
-            scheduleId: newSchedule.id,
-            locationId: shift.locationId,
-            date: shift.date,
-            startTime: shift.startTime,
-            endTime: shift.endTime,
-            specialty: shift.specialty,
-            requiredCount: shift.requiredCount,
-            valuePerShift: shift.valuePerShift,
-            source: shift.source,
-            notes: shift.notes,
-          })),
+    const duplicated = await this.prisma.$transaction(
+      async (tx) => {
+        const newSchedule = await tx.schedule.create({
+          data: {
+            organizationId,
+            locationId: original.locationId,
+            title: `${original.title} (Cópia)`,
+            description: original.description,
+            startDate: original.startDate,
+            endDate: original.endDate,
+            coverageMode: original.coverageMode,
+            coverageStartTime: original.coverageStartTime,
+            coverageEndTime: original.coverageEndTime,
+            shiftDurationHours: original.shiftDurationHours,
+            professionalsPerShift: original.professionalsPerShift,
+            shiftValue: original.shiftValue,
+            requireSwapApproval: original.requireSwapApproval,
+            geofenceLat: original.geofenceLat,
+            geofenceLng: original.geofenceLng,
+            geofenceRadiusMeters: original.geofenceRadiusMeters,
+            geofenceAutoCheckInEnabled: original.geofenceAutoCheckInEnabled,
+            geofenceLabel: original.geofenceLabel,
+            status: 'DRAFT',
+          },
         })
-      }
 
-      return tx.schedule.findUniqueOrThrow({
-        where: { id: newSchedule.id },
-        include: SCHEDULE_DETAILS_INCLUDE,
-      })
-    })
+        if (original.shifts && original.shifts.length > 0) {
+          await tx.shift.createMany({
+            data: original.shifts.map((shift) => ({
+              scheduleId: newSchedule.id,
+              locationId: shift.locationId,
+              date: shift.date,
+              startTime: shift.startTime,
+              endTime: shift.endTime,
+              specialty: shift.specialty,
+              requiredCount: shift.requiredCount,
+              valuePerShift: shift.valuePerShift,
+              source: shift.source,
+              notes: shift.notes,
+            })),
+          })
+        }
+
+        return tx.schedule.findUniqueOrThrow({
+          where: { id: newSchedule.id },
+          include: SCHEDULE_DETAILS_INCLUDE,
+        })
+      },
+      { timeout: 30_000 },
+    )
 
     return duplicated
   }
@@ -673,14 +684,15 @@ export class SchedulesService {
       )
     }
 
+    const toCreate: typeof desiredShifts = []
+    const toUpdate: Array<{ id: string; data: { locationId: string; requiredCount: number; valuePerShift: Prisma.Decimal; source: ShiftSource } }> = []
+
     for (const desired of desiredShifts) {
       const key = buildShiftKey(desired.date, desired.startTime, desired.endTime)
       const existing = existingByKey.get(key)
 
       if (!existing) {
-        await tx.shift.create({
-          data: desired,
-        })
+        toCreate.push(desired)
         continue
       }
 
@@ -697,8 +709,8 @@ export class SchedulesService {
         existing.source !== desired.source
 
       if (shouldUpdate) {
-        await tx.shift.update({
-          where: { id: existing.id },
+        toUpdate.push({
+          id: existing.id,
           data: {
             locationId: desired.locationId,
             requiredCount: desired.requiredCount,
@@ -707,6 +719,16 @@ export class SchedulesService {
           },
         })
       }
+    }
+
+    if (toCreate.length > 0) {
+      await tx.shift.createMany({ data: toCreate })
+    }
+
+    if (toUpdate.length > 0) {
+      await Promise.all(
+        toUpdate.map((item) => tx.shift.update({ where: { id: item.id }, data: item.data })),
+      )
     }
 
     if (shiftsToRemove.length > 0) {
