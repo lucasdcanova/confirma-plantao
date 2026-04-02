@@ -200,8 +200,9 @@ export default function LocationsPage() {
   }, [accessToken, isAuthenticated, setLocations])
 
   useEffect(() => {
+    if (hasFetched) return
     void syncLocationsFromApi()
-  }, [syncLocationsFromApi])
+  }, [hasFetched, syncLocationsFromApi])
 
   const usageByLocation = useMemo(() => {
     const usage = new Map<string, { schedules: number; extras: number }>()

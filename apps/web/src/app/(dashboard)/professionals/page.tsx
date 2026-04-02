@@ -333,8 +333,9 @@ export default function ProfessionalsPage() {
   }, [accessToken, isAuthenticated, setProfessionals])
 
   useEffect(() => {
+    if (hasFetched) return
     void loadRemoteData()
-  }, [loadRemoteData])
+  }, [hasFetched, loadRemoteData])
 
   const handleAddProfessional = async (input: AddProfessionalInput) => {
     const api = getApiClient()
