@@ -563,11 +563,7 @@ export class SchedulesService {
   }
 
   async remove(id: string, organizationId: string) {
-    const schedule = await this.findOne(id, organizationId)
-
-    if (schedule.status !== 'DRAFT') {
-      throw new BadRequestException('Apenas escalas em rascunho podem ser excluídas')
-    }
+    await this.findOne(id, organizationId)
 
     await this.prisma.schedule.delete({ where: { id } })
 
