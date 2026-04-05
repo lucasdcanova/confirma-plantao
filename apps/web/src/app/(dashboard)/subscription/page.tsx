@@ -1,13 +1,13 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, CreditCard, Loader2, ShieldCheck, Sparkles } from 'lucide-react'
+import { Check, CreditCard, ShieldCheck, Sparkles } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
 import { PageTransition } from '@/components/shared/page-transition'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { LoadingButton } from '@/components/ui/loading-button'
 import { getApiClient } from '@/lib/api'
 import { useAuthStore } from '@/store/auth.store'
 
@@ -413,18 +413,15 @@ export default function SubscriptionPage() {
                     ))}
                   </ul>
 
-                  <Button
+                  <LoadingButton
                     onClick={() => handleStartCheckout(plan.key)}
                     className="mt-5 w-full"
                     variant={isCurrentPlan ? 'secondary' : 'default'}
-                    disabled={isLoading || (processingPlan !== null && !isLoading)}
+                    disabled={processingPlan !== null && !isLoading}
+                    loading={isLoading}
+                    loadingText="Processando..."
                   >
-                    {isLoading ? (
-                      <>
-                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        Iniciando checkout...
-                      </>
-                    ) : isCurrentPlan ? (
+                    {isCurrentPlan ? (
                       'Plano atual'
                     ) : (
                       <>
@@ -432,7 +429,7 @@ export default function SubscriptionPage() {
                         Assinar com Stripe
                       </>
                     )}
-                  </Button>
+                  </LoadingButton>
                 </article>
               )
             })}

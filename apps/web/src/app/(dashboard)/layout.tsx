@@ -20,6 +20,7 @@ import {
 } from '@/components/layout/sidebar'
 import { BottomNav, type BottomNavItem } from '@/components/layout/bottom-nav'
 import { StatusBarSync } from '@/components/layout/status-bar-sync'
+import { NavigationProgress } from '@/components/layout/navigation-progress'
 import { ProductLogo } from '@/components/brand/product-logo'
 import { OrgAvatar } from '@/components/ui/org-avatar'
 import { Button } from '@/components/ui/button'
@@ -77,6 +78,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <div className="bg-background relative flex h-[100dvh] min-h-[100dvh] overflow-hidden lg:pt-[env(safe-area-inset-top)]">
       <DashboardPreloader />
       <StatusBarSync color="#ffffff" />
+      <NavigationProgress />
       <Sidebar />
       <motion.div
         aria-hidden
