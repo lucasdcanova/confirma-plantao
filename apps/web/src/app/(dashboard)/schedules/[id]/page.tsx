@@ -662,7 +662,8 @@ export default function ScheduleDetailsPage() {
       }
 
       if (isCreateMode) {
-        const createdResponse = await api.post('schedules', { json: apiPayload }).json()
+        const { status: _status, ...createPayload } = apiPayload
+        const createdResponse = await api.post('schedules', { json: createPayload }).json()
         const created = upsertSchedule(
           mapApiScheduleToManager(
             createdResponse as Parameters<typeof mapApiScheduleToManager>[0],
