@@ -13,6 +13,7 @@ import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger'
 import { UserRole } from '@prisma/client'
 import { ConfirmationsService } from './confirmations.service'
 import { AssignConfirmationDto } from './dto/assign-confirmation.dto'
+import { AssignRecurringDto } from './dto/assign-recurring.dto'
 import { JwtAuthGuard } from '../../shared/guards/jwt-auth.guard'
 import { RolesGuard } from '../../shared/guards/roles.guard'
 import { CurrentUser } from '../../shared/decorators/current-user.decorator'
@@ -89,5 +90,13 @@ export class ConfirmationsController {
   @ApiOperation({ summary: 'Remover designação de um profissional de um plantão (gestor)' })
   unassign(@CurrentUser() user: User, @Param('id') id: string) {
     return this.confirmationsService.unassignByManager(id, user.organizationId)
+  }
+
+  @Post('assign-recurring')
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @HttpCode(HttpStatus.CREATED)
+  @ApiOperation({ summary: 'Designar profissional em plantões recorrentes por dia da semana' })
+  assignRecurring(@CurrentUser() user: User, @Body() dto: AssignRecurringDto) {
+    return this.confirmationsService.assignRecurring(dto, user.organizationId)
   }
 }

@@ -80,6 +80,67 @@ export class LocationsService {
     })
   }
 
+  async listProfessionals(locationId: string, organizationId: string) {
+    const location = await this.prisma.location.findFirst({
+      where: { id: locationId, organizationId },
+    })
+    if (!location) throw new NotFoundException('Local não encontrado')
+
+    return this.prisma.locationProfessional.findMany({
+      where: { locationId },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            specialty: true,
+            crm: true,
+            phone: true,
+            isActive: true,
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    })
+  }
+
+  async addProfessional(locationId: string, userId: string, organizationId: string) {
+    const location = await this.prisma.location.findFirst({
+      where: { id: locationId, organizationId },
+    })
+    if (!location) throw new NotFoundException('Local não encontrado')
+
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, organizationId, isActive: true },
+    })
+    if (!user) throw new NotFoundException('Profissional não encontrado ou inativo')
+
+    return this.prisma.locationProfessional.upsert({
+      where: { locationId_userId: { locationId, userId } },
+      create: { locationId, userId },
+      update: {},
+      include: {
+        user: {
+          select: { id: true, name: true, email: true, specialty: true, crm: true },
+        },
+      },
+    })
+  }
+
+  async removeProfessional(locationId: string, userId: string, organizationId: string) {
+    const location = await this.prisma.location.findFirst({
+      where: { id: locationId, organizationId },
+    })
+    if (!location) throw new NotFoundException('Local não encontrado')
+
+    await this.prisma.locationProfessional.deleteMany({
+      where: { locationId, userId },
+    })
+
+    return { message: 'Profissional removido do setor' }
+  }
+
   private async checkPlanLimit(organizationId: string, plan: Plan) {
     const limits = PLAN_LIMITS[plan]
     const currentCount = await this.prisma.location.count({

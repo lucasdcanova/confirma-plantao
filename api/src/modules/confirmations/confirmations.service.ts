@@ -9,6 +9,7 @@ import { ConfirmationStatus, UserRole } from '@prisma/client'
 import { Decimal } from '@prisma/client/runtime/library'
 import { EventEmitter2 } from '@nestjs/event-emitter'
 import { PrismaService } from '../../prisma/prisma.service'
+import { AssignRecurringDto } from './dto/assign-recurring.dto'
 
 interface ConfirmationFilters {
   status?: string
@@ -176,9 +177,17 @@ export class ConfirmationsService {
       })
       .then((list) => list.map((c) => c.shiftId))
 
+    const assignedLocationIds = await this.prisma.locationProfessional
+      .findMany({
+        where: { userId },
+        select: { locationId: true },
+      })
+      .then((list) => list.map((lp) => lp.locationId))
+
     const shifts = await this.prisma.shift.findMany({
       where: {
         id: { notIn: confirmedShiftIds.length > 0 ? confirmedShiftIds : ['__none__'] },
+        ...(assignedLocationIds.length > 0 && { locationId: { in: assignedLocationIds } }),
         schedule: {
           organizationId,
           status: 'PUBLISHED',
@@ -198,6 +207,87 @@ export class ConfirmationsService {
     })
 
     return shifts.filter((shift) => shift._count.confirmations < shift.requiredCount)
+  }
+
+  async assignRecurring(dto: AssignRecurringDto, organizationId: string) {
+    const { scheduleId, userId, dayOfWeek, startTime } = dto
+
+    const user = await this.prisma.user.findFirst({
+      where: { id: userId, organizationId, isActive: true },
+    })
+    if (!user) throw new NotFoundException('Profissional não encontrado')
+
+    // Find all shifts in the schedule matching the day-of-week pattern
+    const allShifts = await this.prisma.shift.findMany({
+      where: {
+        scheduleId,
+        schedule: { organizationId, status: { in: ['DRAFT', 'PUBLISHED'] } },
+        ...(startTime ? { startTime } : {}),
+      },
+      include: {
+        _count: { select: { confirmations: { where: { status: 'ACCEPTED' } } } },
+      },
+      orderBy: [{ date: 'asc' }, { startTime: 'asc' }],
+    })
+
+    // Filter by day of week (JS getDay(): 0=Sunday)
+    const matchingShifts = allShifts.filter((shift) => {
+      const shiftDate = new Date(shift.date)
+      return shiftDate.getUTCDay() === dayOfWeek
+    })
+
+    // Filter out full shifts and already-assigned shifts
+    const existingConfirmations = await this.prisma.shiftConfirmation.findMany({
+      where: { userId, shiftId: { in: matchingShifts.map((s) => s.id) }, status: 'ACCEPTED' },
+      select: { shiftId: true },
+    })
+    const alreadyAssignedIds = new Set(existingConfirmations.map((c) => c.shiftId))
+
+    const shiftsToAssign = matchingShifts.filter(
+      (shift) => !alreadyAssignedIds.has(shift.id) && shift._count.confirmations < shift.requiredCount,
+    )
+
+    if (shiftsToAssign.length === 0) {
+      return { assigned: 0, skipped: matchingShifts.length, message: 'Nenhum plantão disponível para este padrão' }
+    }
+
+    // Create confirmations in batch
+    let assigned = 0
+    for (const shift of shiftsToAssign) {
+      try {
+        await this.prisma.$transaction(async (tx) => {
+          const confirmation = await tx.shiftConfirmation.create({
+            data: {
+              shiftId: shift.id,
+              userId,
+              status: 'ACCEPTED',
+              confirmedAt: new Date(),
+            },
+          })
+
+          if (shift.valuePerShift && Number(shift.valuePerShift) > 0) {
+            await tx.financialRecord.create({
+              data: {
+                userId,
+                confirmationId: confirmation.id,
+                amount: shift.valuePerShift,
+                status: 'PENDING',
+              },
+            })
+          }
+        })
+        assigned++
+      } catch {
+        // Skip conflicts (unique constraint, etc.)
+      }
+    }
+
+    return {
+      assigned,
+      skipped: matchingShifts.length - assigned,
+      total: matchingShifts.length,
+      message: `${assigned} plantão(ões) designado(s) com sucesso`,
+    }
   }
 
   private async assignAcceptedConfirmation(input: {
