@@ -920,6 +920,15 @@ export default function ScheduleDetailsPage() {
     await refreshScheduleDetails()
   }
 
+  const handleAssignRecurring = async (scheduleId: string, userId: string, dayOfWeek: number, startTime?: string) => {
+    const api = getApiClient()
+    const result = await api.post('confirmations/assign-recurring', {
+      json: { scheduleId, userId, dayOfWeek, startTime },
+    }).json<{ assigned: number; skipped: number; total: number; message: string }>()
+    await refreshScheduleDetails()
+    return result
+  }
+
   const handleAddExtraShift = async () => {
     if (isCreateMode || !scheduleId || !schedule) {
       setErrorMessage('Salve a escala primeiro para incluir turnos extras.')
@@ -1088,6 +1097,7 @@ export default function ScheduleDetailsPage() {
                 highlightOnboarding={highlightAllocation}
                 onAssignProfessional={handleAssignProfessional}
                 onUnassignProfessional={handleUnassignProfessional}
+                onAssignRecurring={handleAssignRecurring}
               />
             )}
 

@@ -65,4 +65,34 @@ export class LocationsController {
   remove(@CurrentUser() user: User, @Param('id') id: string) {
     return this.locationsService.remove(id, user.organizationId)
   }
+
+  @Get(':id/professionals')
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @ApiOperation({ summary: 'Lista profissionais vinculados a um local' })
+  listProfessionals(@CurrentUser() user: User, @Param('id') id: string) {
+    return this.locationsService.listProfessionals(id, user.organizationId)
+  }
+
+  @Post(':id/professionals')
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @ApiOperation({ summary: 'Vincula um profissional a um local' })
+  addProfessional(
+    @CurrentUser() user: User,
+    @Param('id') id: string,
+    @Body() body: { userId: string },
+  ) {
+    return this.locationsService.addProfessional(id, body.userId, user.organizationId)
+  }
+
+  @Delete(':id/professionals/:userId')
+  @Roles(UserRole.ADMIN, UserRole.MANAGER)
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Remove vínculo de um profissional com um local' })
+  removeProfessional(
+    @CurrentUser() user: User,
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+  ) {
+    return this.locationsService.removeProfessional(id, userId, user.organizationId)
+  }
 }

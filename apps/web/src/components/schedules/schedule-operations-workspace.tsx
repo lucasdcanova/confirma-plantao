@@ -18,6 +18,7 @@ import {
 import { ptBR } from 'date-fns/locale'
 import {
   AlertCircle,
+  CalendarCheck,
   ChevronLeft,
   ChevronRight,
   Loader2,
@@ -26,6 +27,7 @@ import {
 } from 'lucide-react'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import { LoadingButton } from '@/components/ui/loading-button'
 import { Input } from '@/components/ui/input'
 import { cn, formatCurrency, formatDate, getInitials } from '@/lib/utils'
 import type { ProfessionalProfile } from '@/store/professionals.store'
@@ -48,9 +50,11 @@ type ScheduleOperationsWorkspaceProps = {
   highlightOnboarding?: boolean
   onAssignProfessional: (shiftId: string, userId: string) => Promise<void>
   onUnassignProfessional: (confirmationId: string) => Promise<void>
+  onAssignRecurring: (scheduleId: string, userId: string, dayOfWeek: number, startTime?: string) => Promise<{ assigned: number; message: string }>
 }
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
+const WEEKDAY_NAMES = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 
 function dateKey(value: string) {
   return value.slice(0, 10)
@@ -77,6 +81,7 @@ export function ScheduleOperationsWorkspace({
   highlightOnboarding = false,
   onAssignProfessional,
   onUnassignProfessional,
+  onAssignRecurring,
 }: ScheduleOperationsWorkspaceProps) {
   const [currentMonth, setCurrentMonth] = useState(() => toCalendarDate(schedule.startDate))
   const [selectedDateKey, setSelectedDateKey] = useState<string | null>(null)
@@ -84,6 +89,7 @@ export function ScheduleOperationsWorkspace({
   const [professionalSearch, setProfessionalSearch] = useState('')
   const [feedback, setFeedback] = useState<WorkspaceFeedback>(null)
   const [pendingActionKey, setPendingActionKey] = useState<string | null>(null)
+  const [recurringActionKey, setRecurringActionKey] = useState<string | null>(null)
 
   const shifts = useMemo(
     () =>
@@ -252,6 +258,29 @@ export function ScheduleOperationsWorkspace({
       })
     } finally {
       setPendingActionKey(null)
+    }
+  }
+
+  const runRecurringAssign = async (shift: ScheduleShift, professional: ProfessionalProfile) => {
+    const actionKey = `recurring-${professional.userId}`
+    setRecurringActionKey(actionKey)
+    setFeedback(null)
+
+    try {
+      const shiftDate = new Date(shift.date)
+      const dayOfWeek = shiftDate.getUTCDay()
+      const result = await onAssignRecurring(schedule.id, professional.userId, dayOfWeek, shift.startTime)
+      setFeedback({
+        tone: 'success',
+        message: result.message || `${professional.name} designado para ${result.assigned} plantão(ões).`,
+      })
+    } catch (error) {
+      setFeedback({
+        tone: 'error',
+        message: error instanceof Error ? error.message : 'Falha ao designar recorrente.',
+      })
+    } finally {
+      setRecurringActionKey(null)
     }
   }
 
@@ -724,20 +753,37 @@ export function ScheduleOperationsWorkspace({
                                 <UserMinus2 className="h-3.5 w-3.5" />
                               </Button>
                             ) : (
-                              <Button
-                                type="button"
-                                size="sm"
-                                className="h-7 gap-1 bg-slate-900 px-2.5 text-xs text-white hover:bg-slate-800"
-                                disabled={shiftIsFull || pendingActionKey === assignKey}
-                                onClick={() => void runAssign(selectedShift, professional)}
-                              >
-                                <UserPlus2 className="h-3.5 w-3.5" />
-                                {pendingActionKey === assignKey
-                                  ? <Loader2 className="h-3 w-3 animate-spin" />
-                                  : shiftIsFull
-                                    ? 'Cheio'
-                                    : 'Designar'}
-                              </Button>
+                              <div className="flex flex-col gap-1">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  className="h-7 gap-1 bg-slate-900 px-2.5 text-xs text-white hover:bg-slate-800"
+                                  disabled={shiftIsFull || pendingActionKey === assignKey}
+                                  onClick={() => void runAssign(selectedShift, professional)}
+                                >
+                                  <UserPlus2 className="h-3.5 w-3.5" />
+                                  {pendingActionKey === assignKey
+                                    ? <Loader2 className="h-3 w-3 animate-spin" />
+                                    : shiftIsFull
+                                      ? 'Cheio'
+                                      : 'Designar'}
+                                </Button>
+                                {!shiftIsFull && selectedShift && (
+                                  <LoadingButton
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 gap-1 px-2 text-[10px]"
+                                    loading={recurringActionKey === `recurring-${professional.userId}`}
+                                    loadingText="..."
+                                    disabled={shiftIsFull}
+                                    onClick={() => void runRecurringAssign(selectedShift, professional)}
+                                  >
+                                    <CalendarCheck className="h-3 w-3" />
+                                    Todas {WEEKDAY_NAMES[new Date(selectedShift.date).getUTCDay()]}s
+                                  </LoadingButton>
+                                )}
+                              </div>
                             )}
                           </div>
                         )
