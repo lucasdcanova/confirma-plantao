@@ -487,6 +487,9 @@ export class SchedulesService {
               geofenceAutoCheckInEnabled: dto.geofenceAutoCheckInEnabled,
             }),
             ...(dto.geofenceLabel !== undefined && { geofenceLabel: dto.geofenceLabel }),
+            ...(dto.status !== undefined && { status: dto.status }),
+            ...(dto.status === 'PUBLISHED' &&
+              schedule.status === 'DRAFT' && { publishedAt: new Date() }),
           },
         })
 
