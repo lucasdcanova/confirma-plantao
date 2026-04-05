@@ -970,7 +970,7 @@ export default function ScheduleDetailsPage() {
         <Header title="Escala não encontrada" subtitle="Não localizamos esta escala no ambiente" />
 
         <div className="p-6">
-          <div className="border-border bg-card shadow-card mx-auto max-w-3xl rounded-2xl border p-8">
+          <div className="bg-card shadow-card mx-auto max-w-3xl rounded-2xl p-8">
             <p className="text-muted-foreground text-sm">
               A escala solicitada não está disponível. Ela pode ter sido removida.
             </p>
@@ -1075,7 +1075,7 @@ export default function ScheduleDetailsPage() {
             {activeTab === 'config' && (
               <form
                 onSubmit={handleSave}
-                className="border-border bg-card shadow-card rounded-2xl border p-6"
+                className="bg-card shadow-card rounded-2xl p-6"
               >
                 <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -1442,7 +1442,7 @@ export default function ScheduleDetailsPage() {
             {activeTab === 'geofence' && (
               <form
                 onSubmit={handleSave}
-                className="border-border bg-card shadow-card rounded-2xl border p-6"
+                className="bg-card shadow-card rounded-2xl p-6"
               >
                 <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -1732,7 +1732,7 @@ export default function ScheduleDetailsPage() {
 
             {/* ═══ TAB: Turnos Extras ═══ */}
             {activeTab === 'extras' && (
-              <section className="border-border bg-card shadow-card rounded-2xl border p-6">
+              <section className="bg-card shadow-card rounded-2xl p-6">
                 <div className="mb-4 flex items-center justify-between gap-3">
                   <div>
                     <h2 className="font-display text-foreground text-lg font-bold">
