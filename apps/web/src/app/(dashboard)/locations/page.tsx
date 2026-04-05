@@ -13,6 +13,7 @@ import {
   ShieldAlert,
   Trash2,
   UserCheck,
+  Users,
   X,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -34,7 +35,14 @@ import {
   type LocationEditorInput,
   type ManagerLocation,
 } from '@/store/locations.store'
+import { useProfessionalsStore } from '@/store/professionals.store'
 import { cn, formatCurrency } from '@/lib/utils'
+
+type LocationProfessional = {
+  id: string
+  userId: string
+  user: { id: string; name: string; specialty?: string; crm?: string }
+}
 
 type ApiLocation = {
   id: string
@@ -191,6 +199,15 @@ export default function LocationsPage() {
   const [togglingLocationId, setTogglingLocationId] = useState<string | null>(null)
   const [deletingLocationId, setDeletingLocationId] = useState<string | null>(null)
 
+  // Professional management state
+  const [expandedLocationId, setExpandedLocationId] = useState<string | null>(null)
+  const [locationProfessionals, setLocationProfessionals] = useState<Map<string, LocationProfessional[]>>(new Map())
+  const [isLoadingProfessionals, setIsLoadingProfessionals] = useState(false)
+  const [addingProfessionalToLocationId, setAddingProfessionalToLocationId] = useState<string | null>(null)
+  const [removingProfessionalKey, setRemovingProfessionalKey] = useState<string | null>(null)
+
+  const allProfessionals = useProfessionalsStore((state) => state.professionals)
+
   const syncLocationsFromApi = useCallback(async () => {
     if (!isAuthenticated || !accessToken) return
 
@@ -212,6 +229,47 @@ export default function LocationsPage() {
     if (hasFetched) return
     void syncLocationsFromApi()
   }, [hasFetched, syncLocationsFromApi])
+
+  const loadLocationProfessionals = useCallback(async (locationId: string) => {
+    setIsLoadingProfessionals(true)
+    try {
+      const api = getApiClient()
+      const data = await api.get(`locations/${locationId}/professionals`).json<LocationProfessional[]>()
+      setLocationProfessionals((prev) => new Map(prev).set(locationId, data))
+    } catch {
+      // silently fail – section will show empty
+    } finally {
+      setIsLoadingProfessionals(false)
+    }
+  }, [])
+
+  const handleAddProfessionalToLocation = async (locationId: string, userId: string) => {
+    setAddingProfessionalToLocationId(locationId)
+    try {
+      const api = getApiClient()
+      await api.post(`locations/${locationId}/professionals`, { json: { userId } })
+      await loadLocationProfessionals(locationId)
+      toast.success('Médico adicionado ao setor')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Falha ao adicionar médico ao setor.')
+    } finally {
+      setAddingProfessionalToLocationId(null)
+    }
+  }
+
+  const handleRemoveProfessionalFromLocation = async (locationId: string, userId: string) => {
+    setRemovingProfessionalKey(`${locationId}-${userId}`)
+    try {
+      const api = getApiClient()
+      await api.delete(`locations/${locationId}/professionals/${userId}`)
+      await loadLocationProfessionals(locationId)
+      toast.success('Médico removido do setor')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Falha ao remover médico do setor.')
+    } finally {
+      setRemovingProfessionalKey(null)
+    }
+  }
 
   const usageByLocation = useMemo(() => {
     const usage = new Map<string, { schedules: number; extras: number }>()
@@ -552,6 +610,20 @@ export default function LocationsPage() {
                         </div>
 
                         <div className="flex flex-wrap gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 gap-1.5 text-xs"
+                            onClick={() => {
+                              const nextId = expandedLocationId === location.id ? null : location.id
+                              setExpandedLocationId(nextId)
+                              if (nextId) void loadLocationProfessionals(nextId)
+                            }}
+                          >
+                            <Users className="h-3.5 w-3.5" />
+                            Médicos
+                          </Button>
                           <LoadingButton
                             type="button"
                             size="sm"
@@ -634,6 +706,114 @@ export default function LocationsPage() {
                           </div>
                         </div>
                       </div>
+
+                      {/* Collapsible professionals section */}
+                      <AnimatePresence>
+                        {expandedLocationId === location.id && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="overflow-hidden"
+                          >
+                            <div className="mt-4 border-t border-border pt-4">
+                              <p className="text-xs font-semibold text-foreground mb-2">
+                                Médicos do setor ({locationProfessionals.get(location.id)?.length ?? 0})
+                              </p>
+
+                              {isLoadingProfessionals && !locationProfessionals.has(location.id) ? (
+                                <div className="space-y-1.5">
+                                  {Array.from({ length: 2 }).map((_, i) => (
+                                    // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton list
+                                    <Skeleton key={i} className="h-10 w-full rounded-lg" />
+                                  ))}
+                                </div>
+                              ) : (locationProfessionals.get(location.id)?.length ?? 0) === 0 ? (
+                                <p className="text-xs text-muted-foreground py-2">
+                                  Nenhum médico vinculado a este setor.
+                                </p>
+                              ) : (
+                                <div className="space-y-1.5">
+                                  {(locationProfessionals.get(location.id) ?? []).map((lp) => (
+                                    <div
+                                      key={lp.id}
+                                      className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2"
+                                    >
+                                      <div className="min-w-0">
+                                        <p className="text-sm font-medium text-foreground truncate">
+                                          {lp.user.name}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">
+                                          {lp.user.specialty}
+                                          {lp.user.crm ? ` · ${lp.user.crm}` : ''}
+                                        </p>
+                                      </div>
+                                      <LoadingButton
+                                        type="button"
+                                        variant="ghost"
+                                        size="sm"
+                                        className="h-7 text-xs text-red-600 hover:text-red-700"
+                                        onClick={() =>
+                                          void handleRemoveProfessionalFromLocation(location.id, lp.userId)
+                                        }
+                                        loading={removingProfessionalKey === `${location.id}-${lp.userId}`}
+                                        loadingText="Removendo..."
+                                      >
+                                        Remover
+                                      </LoadingButton>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+
+                              {/* Add professional select */}
+                              {(() => {
+                                const assignedUserIds = new Set(
+                                  (locationProfessionals.get(location.id) ?? []).map((lp) => lp.userId),
+                                )
+                                const availableProfessionals = allProfessionals.filter(
+                                  (p) =>
+                                    p.hospitalStatus === 'ATIVO' &&
+                                    !assignedUserIds.has(p.userId),
+                                )
+
+                                if (availableProfessionals.length === 0) return null
+
+                                return (
+                                  <div className="mt-3">
+                                    <select
+                                      className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand-500/30"
+                                      value=""
+                                      disabled={addingProfessionalToLocationId === location.id}
+                                      onChange={(e) => {
+                                        if (e.target.value) {
+                                          void handleAddProfessionalToLocation(
+                                            location.id,
+                                            e.target.value,
+                                          )
+                                        }
+                                      }}
+                                    >
+                                      <option value="">
+                                        {addingProfessionalToLocationId === location.id
+                                          ? 'Adicionando...'
+                                          : 'Adicionar médico...'}
+                                      </option>
+                                      {availableProfessionals.map((p) => (
+                                        <option key={p.userId} value={p.userId}>
+                                          {p.name} — {p.specialty}
+                                          {p.crm ? ` (${p.crm})` : ''}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                )
+                              })()}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </motion.article>
                   </StaggerItem>
                 )
