@@ -256,12 +256,13 @@ export function ScheduleOperationsWorkspace({
 
   if (shifts.length === 0) {
     return (
-      <section className="rounded-xl border border-dashed border-border bg-card p-5">
-        <h2 className="font-display text-base font-semibold text-foreground">
+      <section className="bg-card shadow-card rounded-2xl p-8 text-center">
+        <AlertCircle className="mx-auto h-10 w-10 text-amber-400" />
+        <h2 className="font-display mt-3 text-base font-semibold text-foreground">
           Nenhum plantão gerado
         </h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Revise datas, cobertura e duração na aba Configuração para gerar os plantões.
+        <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+          Verifique as datas, modo de cobertura e duração na aba <strong>Configuração</strong> e salve a escala para gerar os plantões automaticamente.
         </p>
       </section>
     )
@@ -288,45 +289,27 @@ export function ScheduleOperationsWorkspace({
         </div>
       ) : null}
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-card">
-        <div className="border-b border-slate-200/80 px-4 py-4 sm:px-6">
+      <div className="overflow-hidden rounded-2xl bg-card shadow-card">
+        <div className="border-b border-border px-4 py-4 sm:px-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="font-display text-lg font-bold text-slate-950">
+            <h2 className="font-display text-lg font-bold text-foreground">
               Calendário de alocação
             </h2>
 
-            <div className="grid grid-cols-4 gap-2">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-center">
-                <p className="text-lg font-semibold text-slate-950">{shifts.length}</p>
-                <p className="text-[10px] text-slate-500">Plantões</p>
-              </div>
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-center">
-                <p className="text-lg font-semibold text-emerald-900">{filledSlots}</p>
-                <p className="text-[10px] text-emerald-700">Preenchidos</p>
-              </div>
-              <div className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-center">
-                <p className="text-lg font-semibold text-amber-900">{pendingSlots}</p>
-                <p className="text-[10px] text-amber-700">Faltando</p>
-              </div>
-              <div className="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-center">
-                <p className="text-lg font-semibold text-sky-900">{assignedDoctorsCount}</p>
-                <p className="text-[10px] text-sky-700">Médicos</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1">
-              {schedule.title}
-            </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1">
-              {filledSlots}/{totalSlots} vagas
-            </span>
-            {schedule.endDate === '9999-12-31' ? (
-              <span className="inline-flex items-center rounded-full bg-amber-50 px-2.5 py-1 text-amber-700">
-                Escala aberta
+            <div className="flex flex-wrap gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                <span className="tabular-nums font-semibold">{shifts.length}</span> plantões
               </span>
-            ) : null}
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-medium text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400">
+                <span className="tabular-nums font-semibold">{filledSlots}</span> preenchidos
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-400">
+                <span className="tabular-nums font-semibold">{pendingSlots}</span> pendentes
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-sky-50 px-3 py-1.5 text-xs font-medium text-sky-700 dark:bg-sky-900/40 dark:text-sky-400">
+                <span className="tabular-nums font-semibold">{assignedDoctorsCount}</span> médicos
+              </span>
+            </div>
           </div>
         </div>
 
@@ -508,11 +491,11 @@ export function ScheduleOperationsWorkspace({
         </div>
 
         {/* Shift details + Inspection — below calendar */}
-        <div className="grid gap-0 border-t border-slate-200/80 lg:grid-cols-[1.1fr_1fr]">
+        <div className="grid gap-0 border-t border-border lg:grid-cols-[1.1fr_1fr]">
           {/* Left: selected day shifts */}
-          <div className="border-b border-slate-200/80 p-4 sm:p-6 lg:border-b-0 lg:border-r">
+          <div className="border-b border-border p-4 sm:p-6 lg:border-b-0 lg:border-r">
             <div className="flex items-center justify-between gap-3">
-              <p className="text-sm font-bold text-slate-950">
+              <p className="text-sm font-bold text-foreground">
                 {selectedDateKey ? formatDate(selectedDateKey) : 'Selecione um dia'}
               </p>
               {selectedDateKey && selectedDayShifts.length > 0 ? (

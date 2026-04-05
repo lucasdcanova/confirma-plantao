@@ -89,29 +89,31 @@ export function GeofencePickerMap({ point, radiusMeters, onPointChange }: Geofen
   const safeRadius = Number.isFinite(radiusMeters) && radiusMeters > 0 ? radiusMeters : 180
 
   return (
-    <MapContainer
-      center={center}
-      zoom={point ? 15 : 4}
-      scrollWheelZoom
-      className="h-[260px] w-full rounded-xl"
-    >
-      <TileLayer
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-      />
-      <ClickHandler onPointChange={onPointChange} />
-      <AutoCenter point={point} />
+    <div className="relative isolate overflow-hidden rounded-xl">
+      <MapContainer
+        center={center}
+        zoom={point ? 15 : 4}
+        scrollWheelZoom
+        className="h-[260px] w-full"
+      >
+        <TileLayer
+          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        />
+        <ClickHandler onPointChange={onPointChange} />
+        <AutoCenter point={point} />
 
-      {point ? (
-        <>
-          <Circle
-            center={[point.lat, point.lng]}
-            radius={safeRadius}
-            pathOptions={{ color: '#0ea5a4', fillColor: '#2bb5ab', fillOpacity: 0.12, weight: 2 }}
-          />
-          <DraggableMarker point={point} onPointChange={onPointChange} />
-        </>
-      ) : null}
-    </MapContainer>
+        {point ? (
+          <>
+            <Circle
+              center={[point.lat, point.lng]}
+              radius={safeRadius}
+              pathOptions={{ color: '#0ea5a4', fillColor: '#2bb5ab', fillOpacity: 0.12, weight: 2 }}
+            />
+            <DraggableMarker point={point} onPointChange={onPointChange} />
+          </>
+        ) : null}
+      </MapContainer>
+    </div>
   )
 }

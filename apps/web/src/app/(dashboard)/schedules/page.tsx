@@ -2,21 +2,27 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { Calendar, Filter, MapPin, Plus, Search, ShieldAlert, ShieldCheck } from 'lucide-react'
+import { ChevronRight, MapPin, Plus, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
 import { PageTransition, StaggerItem, StaggerList } from '@/components/shared/page-transition'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getApiClient } from '@/lib/api'
 import { mapApiScheduleToManager } from '@/lib/backend-mappers'
 import { isOpenEndedSchedule } from '@/lib/schedule-range'
-import { SHIFT_STATUS_CONFIG, cn, formatCurrency, formatDate } from '@/lib/utils'
+import { SHIFT_STATUS_CONFIG, cn, formatDate } from '@/lib/utils'
 import { useAuthStore } from '@/store/auth.store'
 import { useLocationsStore } from '@/store/locations.store'
 import { useSchedulesStore } from '@/store/schedules.store'
+
+const STATUS_DOT: Record<string, string> = {
+  DRAFT: 'bg-amber-400',
+  PUBLISHED: 'bg-brand-500',
+  CLOSED: 'bg-emerald-500',
+  ARCHIVED: 'bg-zinc-400',
+}
 
 export default function SchedulesPage() {
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated)
@@ -82,24 +88,20 @@ export default function SchedulesPage() {
 
   return (
     <>
-      <Header title="Escalas" subtitle="Planeje cobertura por unidade e turno" />
+      <Header title="Escalas" subtitle="Gerencie suas escalas de plantão" />
 
       <PageTransition>
-        <div className="space-y-6 p-6">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative max-w-sm flex-1">
+        <div className="space-y-5 p-6">
+          <div className="flex items-center gap-3">
+            <div className="relative flex-1">
               <Search className="text-muted-foreground absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
               <Input
-                placeholder="Buscar por mês, unidade ou setor..."
+                placeholder="Buscar escalas..."
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 className="pl-9"
               />
             </div>
-
-            <Button variant="outline" size="icon" aria-label="Filtro indisponível nesta versão">
-              <Filter className="h-4 w-4" />
-            </Button>
 
             <Button asChild className="bg-brand-600 shadow-brand hover:bg-brand-700 gap-2 text-white">
               <Link href="/schedules/new">
@@ -113,91 +115,53 @@ export default function SchedulesPage() {
             <div className="space-y-3">
               {Array.from({ length: 4 }).map((_, i) => (
                 // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton list
-                <Skeleton key={i} className="h-[120px] w-full rounded-xl" />
+                <Skeleton key={i} className="h-[72px] w-full rounded-2xl" />
               ))}
             </div>
           ) : filteredSchedules.length === 0 ? (
-            <section className="border-border bg-background text-muted-foreground rounded-xl border border-dashed px-4 py-8 text-sm">
+            <div className="bg-card shadow-card text-muted-foreground rounded-2xl px-6 py-12 text-center text-sm">
               Nenhuma escala encontrada. Crie uma nova escala para começar.
-            </section>
+            </div>
           ) : (
             <StaggerList className="space-y-3">
               {filteredSchedules.map((schedule) => {
                 const statusConfig = SHIFT_STATUS_CONFIG[schedule.status]
+                const dotColor = STATUS_DOT[schedule.status] ?? 'bg-zinc-400'
                 const locationLabel =
-                  locationNameById.get(schedule.locationId) ?? schedule.location?.name ?? 'Não informado'
+                  locationNameById.get(schedule.locationId) ?? schedule.location?.name ?? 'Sem local'
+                const dateRange = `${formatDate(schedule.startDate)} – ${
+                  isOpenEndedSchedule(schedule.endDate)
+                    ? 'Contínua'
+                    : formatDate(schedule.endDate)
+                }`
+                const coverage = schedule.coverageMode === 'FULL_DAY' ? '24h' : 'Parcial'
 
                 return (
                   <StaggerItem key={schedule.id}>
-                    <article className="border-border bg-card shadow-card rounded-xl border p-5">
-                      <div className="mb-3 flex items-start justify-between gap-4">
-                        <div className="min-w-0">
-                          <h3 className="font-display text-foreground truncate font-semibold">
-                            {schedule.title}
-                          </h3>
-                          {schedule.description ? (
-                            <p className="text-muted-foreground mt-0.5 truncate text-sm">
-                              {schedule.description}
-                            </p>
-                          ) : null}
+                    <Link href={`/schedules/${schedule.id}`} className="group block">
+                      <article className="bg-card shadow-card flex items-center gap-4 rounded-2xl px-5 py-4 transition-shadow hover:shadow-lg">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2.5">
+                            <span className={cn('h-2.5 w-2.5 shrink-0 rounded-full', dotColor)} />
+                            <h3 className="font-display text-foreground min-w-0 flex-1 truncate text-[15px] font-semibold">
+                              {schedule.title}
+                            </h3>
+                            <span className={cn('shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium', statusConfig.color)}>
+                              {statusConfig.label}
+                            </span>
+                          </div>
+                          <div className="text-muted-foreground mt-1.5 flex items-center gap-2 pl-[22px] text-xs">
+                            <MapPin className="h-3 w-3 shrink-0 opacity-60" />
+                            <span className="truncate">{locationLabel}</span>
+                            <span className="shrink-0 opacity-30">·</span>
+                            <span className="shrink-0">{dateRange}</span>
+                            <span className="shrink-0 opacity-30">·</span>
+                            <span className="shrink-0">{coverage}</span>
+                          </div>
                         </div>
-                        <Badge className={cn('shrink-0 text-xs', statusConfig.color)}>
-                          {statusConfig.label}
-                        </Badge>
-                      </div>
-
-                      <div className="text-muted-foreground flex flex-wrap gap-4 text-xs">
-                        <span className="flex items-center gap-1.5">
-                          <MapPin className="text-brand-400 h-3.5 w-3.5" />
-                          {locationLabel}
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          <Calendar className="text-brand-400 h-3.5 w-3.5" />
-                          {formatDate(schedule.startDate)} –{' '}
-                          {isOpenEndedSchedule(schedule.endDate)
-                            ? 'Sem data final'
-                            : formatDate(schedule.endDate)}
-                        </span>
-                        <Badge className="border-brand-200 bg-brand-50 text-brand-700 text-[10px]">
-                          Valor/plantão {formatCurrency(schedule.shiftValue)}
-                        </Badge>
-                        <span className="text-[11px]">
-                          Cobertura: {schedule.coverageMode === 'FULL_DAY' ? '24h' : 'Período específico'}
-                        </span>
-                        <span className="text-[11px]">
-                          Plantão: {schedule.shiftDurationHours}h · {schedule.professionalsPerShift}{' '}
-                          médico(s)
-                        </span>
-                        <span className="flex items-center gap-1.5">
-                          {schedule.requireSwapApproval ? (
-                            <>
-                              <ShieldCheck className="h-3.5 w-3.5 text-green-600" />
-                              Troca com aprovação
-                            </>
-                          ) : (
-                            <>
-                              <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
-                              Troca sem aprovação
-                            </>
-                          )}
-                        </span>
-                      </div>
-
-                      <div className="mt-4 flex flex-wrap gap-2">
-                        <Button asChild variant="outline" size="sm">
-                          <Link href={`/schedules/${schedule.id}`}>Abrir escala</Link>
-                        </Button>
-                        <Button
-                          asChild
-                          size="sm"
-                          className="bg-slate-900 text-white hover:bg-slate-800"
-                        >
-                          <Link href={`/schedules/${schedule.id}?step=allocation`}>
-                            Alocar médicos
-                          </Link>
-                        </Button>
-                      </div>
-                    </article>
+                        <ChevronRight className="text-muted-foreground h-5 w-5 shrink-0 opacity-40 transition-opacity group-hover:opacity-100" />
+                      </article>
+                    </Link>
                   </StaggerItem>
                 )
               })}
