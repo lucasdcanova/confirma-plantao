@@ -23,6 +23,7 @@ import { AnimatedTabs, TabContent } from '@/components/ui/animated-tabs'
 import { OrgAvatar } from '@/components/ui/org-avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { LoadingButton } from '@/components/ui/loading-button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getApiClient } from '@/lib/api'
@@ -117,6 +118,7 @@ export default function InstitutionPage() {
 
   const [showAddManager, setShowAddManager] = useState(false)
   const [isInvitingManager, setIsInvitingManager] = useState(false)
+  const [removingManagerId, setRemovingManagerId] = useState<string | null>(null)
   const [managerError, setManagerError] = useState('')
   const [managerForm, setManagerForm] = useState({
     name: '',
@@ -316,6 +318,7 @@ export default function InstitutionPage() {
   }
 
   const handleRemoveManager = async (managerId: string) => {
+    setRemovingManagerId(managerId)
     try {
       const api = getApiClient()
       await api.delete(`users/${managerId}`)
@@ -323,6 +326,8 @@ export default function InstitutionPage() {
       await loadInstitutionData()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Falha ao desativar gestor.')
+    } finally {
+      setRemovingManagerId(null)
     }
   }
 
@@ -447,18 +452,22 @@ export default function InstitutionPage() {
                   </div>
 
                   <div className="mt-6 flex justify-end">
-                    <Button onClick={() => void handleSave()} className="gap-2 min-w-[120px]" disabled={isSaving || isLoading}>
+                    <LoadingButton
+                      onClick={() => void handleSave()}
+                      className="gap-2 min-w-[120px]"
+                      disabled={isLoading}
+                      loading={isSaving}
+                      loadingText="Salvando..."
+                    >
                       {saved ? (
                         <>
                           <Check className="h-4 w-4" />
                           Salvo!
                         </>
-                      ) : isSaving ? (
-                        'Salvando...'
                       ) : (
                         'Salvar alterações'
                       )}
-                    </Button>
+                    </LoadingButton>
                   </div>
                 </section>
               </div>
@@ -537,10 +546,10 @@ export default function InstitutionPage() {
                     {managerError && <p className="text-xs text-status-urgent">{managerError}</p>}
 
                     <div className="flex gap-2 pt-1">
-                      <Button size="sm" onClick={() => void handleAddManager()} className="gap-1.5" disabled={isInvitingManager}>
+                      <LoadingButton size="sm" onClick={() => void handleAddManager()} className="gap-1.5" loading={isInvitingManager} loadingText="Convidando...">
                         <Plus className="h-3.5 w-3.5" />
-                        {isInvitingManager ? 'Adicionando...' : 'Adicionar'}
-                      </Button>
+                        Adicionar
+                      </LoadingButton>
                       <Button
                         size="sm"
                         variant="ghost"
@@ -590,14 +599,17 @@ export default function InstitutionPage() {
                           {manager.role === 'ADMIN' ? 'Admin' : 'Gestor'}
                         </Badge>
                         {canRemoveManager(manager) && (
-                          <button
-                            type="button"
+                          <LoadingButton
+                            variant="ghost"
+                            size="icon"
                             onClick={() => void handleRemoveManager(manager.id)}
-                            className="h-7 w-7 flex items-center justify-center rounded-md text-muted-foreground/50 hover:text-status-urgent hover:bg-red-50 transition-colors"
+                            className="h-7 w-7 text-muted-foreground/50 hover:text-status-urgent hover:bg-red-50 transition-colors"
                             aria-label={`Remover ${manager.name}`}
+                            loading={removingManagerId === manager.id}
+                            loadingText=""
                           >
                             <Trash2 className="h-3.5 w-3.5" />
-                          </button>
+                          </LoadingButton>
                         )}
                       </div>
                     </div>

@@ -22,6 +22,7 @@ import { PageTransition } from '@/components/shared/page-transition'
 import { AnimatedTabs, TabContent } from '@/components/ui/animated-tabs'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { LoadingButton } from '@/components/ui/loading-button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -160,10 +161,10 @@ function AddProfessionalForm({
           </div>
           {error && <p className="mt-2 text-xs text-status-urgent">{error}</p>}
           <div className="mt-4 flex gap-2">
-            <Button size="sm" onClick={() => void handleSubmit()} className="gap-1.5" disabled={isSubmitting}>
+            <LoadingButton size="sm" onClick={() => void handleSubmit()} className="gap-1.5" loading={isSubmitting} loadingText="Salvando...">
               <Plus className="h-3.5 w-3.5" />
-              {isSubmitting ? 'Salvando...' : 'Adicionar à equipe'}
-            </Button>
+              Adicionar à equipe
+            </LoadingButton>
             <Button size="sm" variant="ghost" onClick={onClose}>Cancelar</Button>
           </div>
         </>
@@ -179,13 +180,34 @@ function ProfessionalCard({
   canRestore = true,
 }: {
   professional: ProfessionalProfile
-  onRemove: () => void
-  onRestore: () => void
+  onRemove: () => Promise<void>
+  onRestore: () => Promise<void>
   canRestore?: boolean
 }) {
   const [confirmRemove, setConfirmRemove] = useState(false)
+  const [isRemoving, setIsRemoving] = useState(false)
+  const [isRestoring, setIsRestoring] = useState(false)
   const isRemoved = professional.hospitalStatus === 'REMOVIDO'
   const status = statusConfig[professional.status]
+
+  const handleRemove = async () => {
+    setIsRemoving(true)
+    try {
+      await onRemove()
+      setConfirmRemove(false)
+    } finally {
+      setIsRemoving(false)
+    }
+  }
+
+  const handleRestore = async () => {
+    setIsRestoring(true)
+    try {
+      await onRestore()
+    } finally {
+      setIsRestoring(false)
+    }
+  }
 
   return (
     <motion.div
@@ -238,23 +260,29 @@ function ProfessionalCard({
 
         <div className="shrink-0">
           {isRemoved && canRestore ? (
-            <button
-              type="button"
-              onClick={onRestore}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+            <LoadingButton
+              variant="outline"
+              size="sm"
+              onClick={() => void handleRestore()}
+              loading={isRestoring}
+              loadingText="Restaurando..."
+              className="h-auto rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
             >
               <RotateCcw className="h-3 w-3" />Restaurar
-            </button>
+            </LoadingButton>
           ) : isRemoved ? null : confirmRemove ? (
             <div className="flex items-center gap-1.5">
               <span className="text-[11px] text-muted-foreground">Confirmar?</span>
-              <button
-                type="button"
-                onClick={() => { onRemove(); setConfirmRemove(false) }}
-                className="rounded-md bg-red-50 px-2 py-1 text-[11px] font-medium text-status-urgent hover:bg-red-100 transition-colors"
+              <LoadingButton
+                variant="ghost"
+                size="sm"
+                onClick={() => void handleRemove()}
+                loading={isRemoving}
+                loadingText="Removendo..."
+                className="h-auto rounded-md bg-red-50 px-2 py-1 text-[11px] font-medium text-status-urgent hover:bg-red-100"
               >
                 Sim
-              </button>
+              </LoadingButton>
               <button
                 type="button"
                 onClick={() => setConfirmRemove(false)}
@@ -296,6 +324,7 @@ export default function ProfessionalsPage() {
   const [showAddForm, setShowAddForm] = useState(false)
   const [inviteSectorName, setInviteSectorName] = useState('')
   const [latestInviteCode, setLatestInviteCode] = useState('')
+  const [isGeneratingInvite, setIsGeneratingInvite] = useState(false)
 
   const inviteCodes = useMemo(() => {
     return apiInviteCodes.map((invite) => ({
@@ -397,29 +426,28 @@ export default function ProfessionalsPage() {
     ),
   )
 
-  const handleGenerateInviteCode = () => {
-    const createRemoteInvite = async () => {
-      try {
-        const fallbackSectorName = inviteSectorName.trim() || inviteSectorSuggestions[0] || 'Equipe Geral'
-        const api = getApiClient()
-        const invite = await api
-          .post('users/invite-codes', {
-            json: {
-              sectorName: fallbackSectorName,
-              expirationDays: 14,
-            },
-          })
-          .json<ApiInviteCode>()
+  const handleGenerateInviteCode = async () => {
+    setIsGeneratingInvite(true)
+    try {
+      const fallbackSectorName = inviteSectorName.trim() || inviteSectorSuggestions[0] || 'Equipe Geral'
+      const api = getApiClient()
+      const invite = await api
+        .post('users/invite-codes', {
+          json: {
+            sectorName: fallbackSectorName,
+            expirationDays: 14,
+          },
+        })
+        .json<ApiInviteCode>()
 
-        setLatestInviteCode(invite.code)
-        setInviteSectorName('')
-        await loadRemoteData()
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Falha ao gerar código de convite.')
-      }
+      setLatestInviteCode(invite.code)
+      setInviteSectorName('')
+      await loadRemoteData()
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Falha ao gerar código de convite.')
+    } finally {
+      setIsGeneratingInvite(false)
     }
-
-    void createRemoteInvite()
   }
 
   return (
@@ -510,8 +538,8 @@ export default function ProfessionalsPage() {
                         <ProfessionalCard
                           key={p.id}
                           professional={p}
-                          onRemove={() => void handleRemoveProfessional(p.id)}
-                          onRestore={() => void handleRestoreProfessional(p.id)}
+                          onRemove={() => handleRemoveProfessional(p.id)}
+                          onRestore={() => handleRestoreProfessional(p.id)}
                           canRestore
                         />
                       ))}
@@ -556,10 +584,10 @@ export default function ProfessionalsPage() {
                         </datalist>
                       ) : null}
                     </div>
-                    <Button size="sm" className="gap-1.5" onClick={handleGenerateInviteCode}>
+                    <LoadingButton size="sm" className="gap-1.5" onClick={() => void handleGenerateInviteCode()} loading={isGeneratingInvite} loadingText="Gerando...">
                       <Plus className="h-3.5 w-3.5" />
                       Gerar código de convite
-                    </Button>
+                    </LoadingButton>
                   </div>
                 </div>
                 {latestInviteCode ? (

@@ -28,6 +28,7 @@ import { Header } from '@/components/layout/header'
 import { ScheduleOperationsWorkspace } from '@/components/schedules/schedule-operations-workspace'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { LoadingButton } from '@/components/ui/loading-button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { SHIFT_STATUS_CONFIG, cn, formatDate } from '@/lib/utils'
@@ -329,6 +330,10 @@ export default function ScheduleDetailsPage() {
   const [resolvedGeofenceAddress, setResolvedGeofenceAddress] =
     useState<GeocodeLookupResult | null>(null)
   const [isResolvingGeofenceAddress, setIsResolvingGeofenceAddress] = useState(false)
+  const [isSaving, setIsSaving] = useState(false)
+  const [isDeleting, setIsDeleting] = useState(false)
+  const [isAddingExtra, setIsAddingExtra] = useState(false)
+  const [deletingExtraId, setDeletingExtraId] = useState<string | null>(null)
 
   useEffect(() => {
     if (isCreateMode) {
@@ -589,10 +594,12 @@ export default function ScheduleDetailsPage() {
 
     setErrorMessage(null)
     setSuccessMessage(null)
+    setIsSaving(true)
 
     const validationError = validateForm()
     if (validationError) {
       setErrorMessage(validationError)
+      setIsSaving(false)
       return
     }
 
@@ -678,6 +685,8 @@ export default function ScheduleDetailsPage() {
       setSuccessMessage('Escala atualizada com sucesso.')
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Falha ao salvar a escala.')
+    } finally {
+      setIsSaving(false)
     }
   }
 
@@ -854,6 +863,7 @@ export default function ScheduleDetailsPage() {
 
     const confirmed = window.confirm('Deseja excluir esta escala? Esta ação não pode ser desfeita.')
     if (!confirmed) return
+    setIsDeleting(true)
 
     try {
       const api = getApiClient()
@@ -862,6 +872,8 @@ export default function ScheduleDetailsPage() {
       router.push('/schedules')
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Falha ao excluir a escala.')
+    } finally {
+      setIsDeleting(false)
     }
   }
 
@@ -914,6 +926,7 @@ export default function ScheduleDetailsPage() {
 
     setErrorMessage(null)
     setSuccessMessage(null)
+    setIsAddingExtra(true)
 
     try {
       const api = getApiClient()
@@ -935,6 +948,8 @@ export default function ScheduleDetailsPage() {
       setSuccessMessage('Turno extra adicionado à escala.')
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Falha ao adicionar turno extra.')
+    } finally {
+      setIsAddingExtra(false)
     }
   }
 
@@ -942,12 +957,15 @@ export default function ScheduleDetailsPage() {
     if (!scheduleId) return
 
     try {
+      setDeletingExtraId(extraShiftId)
       const api = getApiClient()
       await api.delete(`shifts/${extraShiftId}`)
       await refreshScheduleDetails()
       setSuccessMessage('Turno extra removido.')
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Falha ao remover turno extra.')
+    } finally {
+      setDeletingExtraId(null)
     }
   }
 
@@ -1007,10 +1025,10 @@ export default function ScheduleDetailsPage() {
           </Button>
 
           {!isCreateMode && (
-            <Button variant="destructive" size="sm" className="gap-2" onClick={handleDelete}>
+            <LoadingButton variant="destructive" size="sm" className="gap-2" onClick={handleDelete} loading={isDeleting} loadingText="Excluindo...">
               <Trash2 className="h-4 w-4" />
               Excluir
-            </Button>
+            </LoadingButton>
           )}
         </div>
 
@@ -1425,14 +1443,14 @@ export default function ScheduleDetailsPage() {
                     <Button type="button" variant="outline" onClick={handleReset}>
                       {isCreateMode ? 'Limpar' : 'Desfazer alterações'}
                     </Button>
-                    <Button type="submit" className="gap-2">
+                    <LoadingButton type="submit" className="gap-2" loading={isSaving} loadingText={isCreateMode ? 'Criando...' : 'Salvando...'}>
                       {isCreateMode ? (
                         <FilePlus2 className="h-4 w-4" />
                       ) : (
                         <Save className="h-4 w-4" />
                       )}
                       {isCreateMode ? 'Criar escala' : 'Salvar alterações'}
-                    </Button>
+                    </LoadingButton>
                   </div>
                 </div>
               </form>
@@ -1722,10 +1740,10 @@ export default function ScheduleDetailsPage() {
                   <Button type="button" variant="outline" onClick={handleReset}>
                     {isCreateMode ? 'Limpar' : 'Desfazer alterações'}
                   </Button>
-                  <Button type="submit" className="gap-2">
+                  <LoadingButton type="submit" className="gap-2" loading={isSaving} loadingText="Salvando...">
                     <Save className="h-4 w-4" />
                     Salvar alterações
-                  </Button>
+                  </LoadingButton>
                 </div>
               </form>
             )}
@@ -1803,10 +1821,10 @@ export default function ScheduleDetailsPage() {
                         />
                       </div>
                       <div className="flex items-end">
-                        <Button type="button" onClick={handleAddExtraShift} className="w-full gap-2">
+                        <LoadingButton type="button" onClick={handleAddExtraShift} className="w-full gap-2" loading={isAddingExtra} loadingText="Adicionando...">
                           <Plus className="h-4 w-4" />
                           Adicionar
-                        </Button>
+                        </LoadingButton>
                       </div>
                     </div>
 
@@ -1845,16 +1863,18 @@ export default function ScheduleDetailsPage() {
                               )}
                             </div>
 
-                            <Button
+                            <LoadingButton
                               type="button"
                               size="sm"
                               variant="outline"
                               className="h-8 gap-1.5 text-xs"
                               onClick={() => handleRemoveExtraShift(extraShift.id)}
+                              loading={deletingExtraId === extraShift.id}
+                              loadingText="Removendo..."
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                               Remover
-                            </Button>
+                            </LoadingButton>
                           </article>
                         ))
                       ) : (

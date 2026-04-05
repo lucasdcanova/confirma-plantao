@@ -20,6 +20,7 @@ import {
   AlertCircle,
   ChevronLeft,
   ChevronRight,
+  Loader2,
   UserMinus2,
   UserPlus2,
 } from 'lucide-react'
@@ -649,7 +650,7 @@ export function ScheduleOperationsWorkspace({
                               onClick={() => void runUnassign(selectedShift, confirmation)}
                             >
                               <UserMinus2 className="h-3.5 w-3.5" />
-                              {pendingActionKey === actionKey ? '...' : 'Remover'}
+                              {pendingActionKey === actionKey ? <Loader2 className="h-3 w-3 animate-spin" /> : 'Remover'}
                             </Button>
                           </div>
                         )
@@ -732,7 +733,7 @@ export function ScheduleOperationsWorkspace({
                               >
                                 <UserPlus2 className="h-3.5 w-3.5" />
                                 {pendingActionKey === assignKey
-                                  ? '...'
+                                  ? <Loader2 className="h-3 w-3 animate-spin" />
                                   : shiftIsFull
                                     ? 'Cheio'
                                     : 'Designar'}
