@@ -652,6 +652,7 @@ export default function ScheduleDetailsPage() {
         shiftDurationHours: payload.shiftDurationHours,
         professionalsPerShift: payload.professionalsPerShift,
         shiftValue: payload.shiftValue,
+        status: payload.status,
         requireSwapApproval: payload.requireSwapApproval,
         geofenceLat: payload.geofence?.lat,
         geofenceLng: payload.geofence?.lng,
