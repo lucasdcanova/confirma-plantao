@@ -282,7 +282,7 @@ model FinancialRecord {
   updatedAt      DateTime        @updatedAt
 
   user         User              @relation(fields: [userId], references: [id])
-  confirmation ShiftConfirmation @relation(fields: [confirmationId], references: [id])
+  confirmation ShiftConfirmation @relation(fields: [confirmationId], references: [id], onDelete: Cascade)
 
   @@index([userId, status])
   @@map("financial_records")
