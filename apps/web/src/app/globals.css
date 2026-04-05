@@ -858,6 +858,26 @@
   }
 }
 
+@keyframes nav-fill {
+  0% {
+    transform: scaleX(0);
+    transform-origin: left;
+    opacity: 1;
+  }
+
+  60% {
+    transform: scaleX(1);
+    transform-origin: left;
+    opacity: 1;
+  }
+
+  100% {
+    transform: scaleX(1);
+    transform-origin: left;
+    opacity: 0;
+  }
+}
+
 @media (hover: hover) and (pointer: fine) {
   .tap-feedback:hover {
     transform: translateY(-1px);

@@ -20,6 +20,7 @@ import { Header } from '@/components/layout/header'
 import { PageTransition, StaggerItem, StaggerList } from '@/components/shared/page-transition'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { LoadingButton } from '@/components/ui/loading-button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -77,32 +78,38 @@ function LocationEditorCard({
 }: {
   mode: 'create' | 'edit'
   initialLocation?: ManagerLocation
-  onSubmit: (input: LocationEditorInput) => void
+  onSubmit: (input: LocationEditorInput) => Promise<void>
   onCancel: () => void
 }) {
   const [form, setForm] = useState<LocationFormState>(() => toFormState(initialLocation))
   const [error, setError] = useState<string | null>(null)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
     setForm(toFormState(initialLocation))
     setError(null)
   }, [initialLocation])
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!form.name.trim()) {
       setError('Informe o nome do setor.')
       return
     }
 
     setError(null)
-    onSubmit({
-      name: form.name,
-      criticality: initialLocation?.criticality ?? 'Média',
-      occupancyRate: initialLocation?.occupancyRate ?? 0,
-      pendingShifts: initialLocation?.pendingShifts ?? 0,
-      activeProfessionals: initialLocation?.activeProfessionals ?? 0,
-      monthlyCost: initialLocation?.monthlyCost ?? 0,
-    })
+    setIsSubmitting(true)
+    try {
+      await onSubmit({
+        name: form.name,
+        criticality: initialLocation?.criticality ?? 'Média',
+        occupancyRate: initialLocation?.occupancyRate ?? 0,
+        pendingShifts: initialLocation?.pendingShifts ?? 0,
+        activeProfessionals: initialLocation?.activeProfessionals ?? 0,
+        monthlyCost: initialLocation?.monthlyCost ?? 0,
+      })
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -158,10 +165,10 @@ function LocationEditorCard({
         <Button type="button" variant="outline" onClick={onCancel}>
           Cancelar
         </Button>
-        <Button type="button" className="gap-1.5" onClick={handleSubmit}>
+        <LoadingButton type="button" className="gap-1.5" onClick={() => void handleSubmit()} loading={isSubmitting} loadingText={mode === 'create' ? 'Criando...' : 'Salvando...'}>
           <Plus className="h-4 w-4" />
           {mode === 'create' ? 'Incluir setor' : 'Salvar setor'}
-        </Button>
+        </LoadingButton>
       </div>
     </motion.div>
   )
@@ -181,6 +188,8 @@ export default function LocationsPage() {
   const [showCreateForm, setShowCreateForm] = useState(false)
   const [editingLocationId, setEditingLocationId] = useState<string | null>(null)
   const [isSyncingLocations, setIsSyncingLocations] = useState(false)
+  const [togglingLocationId, setTogglingLocationId] = useState<string | null>(null)
+  const [deletingLocationId, setDeletingLocationId] = useState<string | null>(null)
 
   const syncLocationsFromApi = useCallback(async () => {
     if (!isAuthenticated || !accessToken) return
@@ -253,58 +262,50 @@ export default function LocationsPage() {
   ).length
   const totalMonthlyCost = activeLocations.reduce((sum, location) => sum + location.monthlyCost, 0)
 
-  const handleCreateLocation = (input: LocationEditorInput) => {
-    const createRemoteLocation = async () => {
-      try {
-        const api = getApiClient()
-        const created = await api
-          .post('locations', {
-            json: { name: input.name.trim() },
-          })
-          .json<ApiLocation>()
+  const handleCreateLocation = async (input: LocationEditorInput) => {
+    try {
+      const api = getApiClient()
+      const created = await api
+        .post('locations', {
+          json: { name: input.name.trim() },
+        })
+        .json<ApiLocation>()
 
-        const mapped = mapApiLocationToManager(created)
-        const current = useLocationsStore.getState().locations
-        setLocations([...current.filter((location) => location.id !== mapped.id), mapped])
-        setShowCreateForm(false)
-        toast.success('Setor incluído com sucesso.')
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Falha ao incluir setor.')
-      }
+      const mapped = mapApiLocationToManager(created)
+      const current = useLocationsStore.getState().locations
+      setLocations([...current.filter((location) => location.id !== mapped.id), mapped])
+      setShowCreateForm(false)
+      toast.success('Setor incluído com sucesso.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Falha ao incluir setor.')
     }
-
-    void createRemoteLocation()
   }
 
-  const handleUpdateLocation = (locationId: string, input: LocationEditorInput) => {
-    const updateRemoteLocation = async () => {
-      try {
-        const api = getApiClient()
-        const updated = await api
-          .patch(`locations/${locationId}`, {
-            json: { name: input.name.trim() },
-          })
-          .json<ApiLocation>()
+  const handleUpdateLocation = async (locationId: string, input: LocationEditorInput) => {
+    try {
+      const api = getApiClient()
+      const updated = await api
+        .patch(`locations/${locationId}`, {
+          json: { name: input.name.trim() },
+        })
+        .json<ApiLocation>()
 
-        const mapped = mapApiLocationToManager(updated)
-        const current = useLocationsStore.getState().locations
-        setLocations(
-          current.map((location) =>
-            location.id === locationId ? { ...location, ...mapped } : location,
-          ),
-        )
+      const mapped = mapApiLocationToManager(updated)
+      const current = useLocationsStore.getState().locations
+      setLocations(
+        current.map((location) =>
+          location.id === locationId ? { ...location, ...mapped } : location,
+        ),
+      )
 
-        setEditingLocationId(null)
-        toast.success('Setor atualizado com sucesso.')
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Falha ao atualizar setor.')
-      }
+      setEditingLocationId(null)
+      toast.success('Setor atualizado com sucesso.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Falha ao atualizar setor.')
     }
-
-    void updateRemoteLocation()
   }
 
-  const handleDeleteLocation = (location: ManagerLocation) => {
+  const handleDeleteLocation = async (location: ManagerLocation) => {
     const usage = usageByLocation.get(location.id) ?? { schedules: 0, extras: 0 }
     const totalLinks = usage.schedules + usage.extras
 
@@ -321,52 +322,50 @@ export default function LocationsPage() {
 
     if (!confirmed) return
 
-    const deactivateLocation = async () => {
-      try {
-        const api = getApiClient()
-        await api.delete(`locations/${location.id}`)
+    setDeletingLocationId(location.id)
+    try {
+      const api = getApiClient()
+      await api.delete(`locations/${location.id}`)
 
-        const current = useLocationsStore.getState().locations
-        setLocations(
-          current.map((item) =>
-            item.id === location.id ? { ...item, isActive: false } : item,
-          ),
-        )
-        if (editingLocationId === location.id) setEditingLocationId(null)
-        toast.success('Setor desativado com sucesso.')
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Falha ao desativar setor.')
-      }
+      const current = useLocationsStore.getState().locations
+      setLocations(
+        current.map((item) =>
+          item.id === location.id ? { ...item, isActive: false } : item,
+        ),
+      )
+      if (editingLocationId === location.id) setEditingLocationId(null)
+      toast.success('Setor desativado com sucesso.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Falha ao desativar setor.')
+    } finally {
+      setDeletingLocationId(null)
     }
-
-    void deactivateLocation()
   }
 
-  const handleToggleActive = (location: ManagerLocation) => {
-    const toggleRemoteLocation = async () => {
-      try {
-        const api = getApiClient()
-        const updated = await api
-          .patch(`locations/${location.id}`, {
-            json: { isActive: !location.isActive },
-          })
-          .json<ApiLocation>()
-        const mapped = mapApiLocationToManager(updated)
+  const handleToggleActive = async (location: ManagerLocation) => {
+    setTogglingLocationId(location.id)
+    try {
+      const api = getApiClient()
+      const updated = await api
+        .patch(`locations/${location.id}`, {
+          json: { isActive: !location.isActive },
+        })
+        .json<ApiLocation>()
+      const mapped = mapApiLocationToManager(updated)
 
-        const current = useLocationsStore.getState().locations
-        setLocations(
-          current.map((item) =>
-            item.id === location.id ? { ...item, ...mapped } : item,
-          ),
-        )
+      const current = useLocationsStore.getState().locations
+      setLocations(
+        current.map((item) =>
+          item.id === location.id ? { ...item, ...mapped } : item,
+        ),
+      )
 
-        toast.success(location.isActive ? 'Setor desativado.' : 'Setor reativado.')
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : 'Falha ao alterar status do setor.')
-      }
+      toast.success(location.isActive ? 'Setor desativado.' : 'Setor reativado.')
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Falha ao alterar status do setor.')
+    } finally {
+      setTogglingLocationId(null)
     }
-
-    void toggleRemoteLocation()
   }
 
   return (
@@ -491,7 +490,7 @@ export default function LocationsPage() {
             {showCreateForm && (
               <LocationEditorCard
                 mode="create"
-                onSubmit={handleCreateLocation}
+                onSubmit={(input) => handleCreateLocation(input)}
                 onCancel={() => setShowCreateForm(false)}
               />
             )}
@@ -553,15 +552,17 @@ export default function LocationsPage() {
                         </div>
 
                         <div className="flex flex-wrap gap-1.5">
-                          <Button
+                          <LoadingButton
                             type="button"
                             size="sm"
                             variant="outline"
                             className="h-8 text-xs"
-                            onClick={() => handleToggleActive(location)}
+                            onClick={() => void handleToggleActive(location)}
+                            loading={togglingLocationId === location.id}
+                            loadingText={location.isActive ? 'Desativando...' : 'Ativando...'}
                           >
                             {location.isActive ? 'Desativar' : 'Ativar'}
-                          </Button>
+                          </LoadingButton>
                           <Button
                             type="button"
                             size="sm"
@@ -572,13 +573,15 @@ export default function LocationsPage() {
                             <PencilLine className="h-3.5 w-3.5" />
                             Editar
                           </Button>
-                          <Button
+                          <LoadingButton
                             type="button"
                             size="sm"
                             variant="outline"
                             className="h-8 gap-1.5 text-xs text-red-600 hover:text-red-700"
-                            onClick={() => handleDeleteLocation(location)}
+                            onClick={() => void handleDeleteLocation(location)}
                             disabled={totalLinks > 0}
+                            loading={deletingLocationId === location.id}
+                            loadingText="Excluindo..."
                             title={
                               totalLinks > 0
                                 ? 'Remova vínculos de escala antes de excluir este setor.'
@@ -587,7 +590,7 @@ export default function LocationsPage() {
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                             Excluir
-                          </Button>
+                          </LoadingButton>
                         </div>
                       </div>
 
