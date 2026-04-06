@@ -6,17 +6,14 @@
   "build": {
     "development": {
       "developmentClient": true,
-      "distribution": "internal",
-      "pnpm": "10.23.0"
+      "distribution": "internal"
     },
     "preview": {
-      "distribution": "internal",
-      "pnpm": "10.23.0"
+      "distribution": "internal"
     },
     "production": {
       "distribution": "store",
-      "autoIncrement": true,
-      "pnpm": "10.23.0"
+      "autoIncrement": true
     }
   },
   "submit": {
