@@ -16,7 +16,7 @@
     "format": "prettier --write \"app/**/*.{ts,tsx}\" \"components/**/*.{ts,tsx}\""
   },
   "dependencies": {
-    "@agendaplantao/shared": "workspace:*",
+    "@agendaplantao/shared": "file:../../packages/shared",
     "@babel/runtime": "^7.28.6",
     "@expo/vector-icons": "^14.0.4",
     "@gorhom/bottom-sheet": "^4.6.4",
