@@ -455,174 +455,187 @@ export default function ProfessionalsPage() {
       <Header title="Equipe Médica" subtitle="Adicione, remova e acompanhe os profissionais da escala" />
 
       <PageTransition>
-        <div className="space-y-5 p-4 sm:p-6">
-          {/* Stats */}
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="flex flex-col gap-4 p-4 sm:p-6 lg:h-[calc(100dvh-118px)] lg:overflow-hidden">
+          {/* Stats compactos */}
+          <section className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
             {[
-              { label: 'Profissionais ativos', value: activeCount, color: 'text-foreground' },
-              { label: 'Em cobertura agora', value: onDutyCount, color: 'text-cyan-600' },
-              { label: 'Taxa média de aceite', value: `${avgAcceptance}%`, color: 'text-green-600' },
-              { label: 'Removidos da escala', value: removedCount, color: 'text-muted-foreground' },
+              { label: 'Ativos', value: activeCount, color: 'text-foreground' },
+              { label: 'Em cobertura', value: onDutyCount, color: 'text-cyan-600' },
+              { label: 'Aceite médio', value: `${avgAcceptance}%`, color: 'text-green-600' },
+              { label: 'Removidos', value: removedCount, color: 'text-muted-foreground' },
             ].map((stat) => (
-              <div key={stat.label} className="card-base p-4">
-                <p className={cn('font-display text-2xl font-bold', stat.color)}>{stat.value}</p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">{stat.label}</p>
+              <div key={stat.label} className="card-base px-3 py-2.5 sm:px-4 sm:py-3">
+                <p className={cn('font-display text-xl font-bold sm:text-2xl', stat.color)}>{stat.value}</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5 uppercase tracking-wide">{stat.label}</p>
               </div>
             ))}
           </section>
 
-          <AnimatedTabs
-            tabs={[...PROFESSIONALS_TABS]}
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
-            layoutId="professionals-tab"
-          />
+          <div className="shrink-0">
+            <AnimatedTabs
+              tabs={[...PROFESSIONALS_TABS]}
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+              layoutId="professionals-tab"
+            />
+          </div>
 
-          <TabContent activeTab={activeTab}>
-            {activeTab === 'equipe' && (
-              <div className="space-y-5">
-                {/* Toolbar */}
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="relative flex-1 min-w-[200px]">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
-                    <Input
-                      value={search}
-                      onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Nome, CRM ou especialidade..."
-                      className="pl-9 h-9 text-sm"
-                    />
-                  </div>
-                  <div className="inline-flex rounded-full border border-border bg-background p-1">
-                    {(['ativos', 'todos', 'removidos'] as const).map((f) => (
-                      <button
-                        key={f}
-                        type="button"
-                        onClick={() => setFilter(f)}
-                        className={cn(
-                          'rounded-full px-3 py-1 text-[11px] font-medium capitalize transition-all',
-                          filter === f ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground',
-                        )}
-                      >
-                        {f === 'ativos' ? 'Ativos' : f === 'removidos' ? 'Removidos' : 'Todos'}
-                      </button>
-                    ))}
-                  </div>
-                  <Button size="sm" onClick={() => setShowAddForm((v) => !v)} className="gap-1.5 shrink-0">
-                    <Plus className="h-3.5 w-3.5" />
-                    Adicionar médico
-                  </Button>
-                </div>
-
-                {/* Add form */}
-                <AnimatePresence>
-                  {showAddForm && (
-                    <AddProfessionalForm
-                      onClose={() => setShowAddForm(false)}
-                      onAddProfessional={handleAddProfessional}
-                    />
-                  )}
-                </AnimatePresence>
-
-                {/* Professional list */}
-                <div className="space-y-3">
-                  {!hasFetched ? (
-                    <>
-                      {Array.from({ length: 3 }).map((_, i) => (
-                        // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton list
-                        <Skeleton key={i} className="h-[88px] w-full rounded-xl" />
-                      ))}
-                    </>
-                  ) : (
-                    <AnimatePresence mode="popLayout">
-                      {filtered.map((p) => (
-                        <ProfessionalCard
-                          key={p.id}
-                          professional={p}
-                          onRemove={() => handleRemoveProfessional(p.id)}
-                          onRestore={() => handleRestoreProfessional(p.id)}
-                          canRestore
-                        />
-                      ))}
-                    </AnimatePresence>
-                  )}
-                  {hasFetched && filtered.length === 0 && (
-                    <div className="card-base p-10 text-center text-muted-foreground text-sm">
-                      {search ? 'Nenhum profissional encontrado.' : 'Nenhum profissional nesta categoria.'}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {activeTab === 'convites' && (
-              <section className="card-base p-6">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-                  <div>
-                    <h2 className="font-display text-base font-semibold text-foreground">Convites para cadastro médico</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      Compartilhe os códigos com médicos para auto-cadastro via <code className="text-xs bg-muted px-1 py-0.5 rounded">/invite</code>.
-                    </p>
-                  </div>
-                  <div className="w-full max-w-md space-y-2">
-                    <div className="space-y-1">
-                      <Label htmlFor="inviteSectorName" className="text-xs text-muted-foreground">
-                        Setor / especialidade do convite
-                      </Label>
+          <div className="min-h-0 flex-1">
+            <TabContent activeTab={activeTab} className="h-full">
+              {activeTab === 'equipe' && (
+                <div className="flex h-full flex-col gap-3">
+                  {/* Toolbar */}
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <div className="relative flex-1 min-w-[180px]">
+                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
                       <Input
-                        id="inviteSectorName"
-                        value={inviteSectorName}
-                        onChange={(event) => setInviteSectorName(event.target.value)}
-                        placeholder="Ex.: UTI Adulto"
-                        list="invite-sector-suggestions"
-                        className="h-9"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Nome, CRM ou especialidade..."
+                        className="pl-9 h-9 text-sm"
                       />
-                      {inviteSectorSuggestions.length > 0 ? (
-                        <datalist id="invite-sector-suggestions">
-                          {inviteSectorSuggestions.map((sector) => (
-                            <option key={sector} value={sector} />
-                          ))}
-                        </datalist>
-                      ) : null}
                     </div>
-                    <LoadingButton size="sm" className="gap-1.5" onClick={() => void handleGenerateInviteCode()} loading={isGeneratingInvite} loadingText="Gerando...">
+                    <div className="inline-flex rounded-full border border-border bg-background p-1">
+                      {(['ativos', 'todos', 'removidos'] as const).map((f) => (
+                        <button
+                          key={f}
+                          type="button"
+                          onClick={() => setFilter(f)}
+                          className={cn(
+                            'rounded-full px-3 py-1 text-[11px] font-medium capitalize transition-all',
+                            filter === f ? 'bg-foreground text-background' : 'text-muted-foreground hover:text-foreground',
+                          )}
+                        >
+                          {f === 'ativos' ? 'Ativos' : f === 'removidos' ? 'Removidos' : 'Todos'}
+                        </button>
+                      ))}
+                    </div>
+                    <Button size="sm" onClick={() => setShowAddForm((v) => !v)} className="gap-1.5 shrink-0">
                       <Plus className="h-3.5 w-3.5" />
-                      Gerar código de convite
-                    </LoadingButton>
+                      <span className="hidden sm:inline">Adicionar médico</span>
+                      <span className="sm:hidden">Adicionar</span>
+                    </Button>
+                  </div>
+
+                  {/* Add form — aparece como expansão controlada */}
+                  <AnimatePresence>
+                    {showAddForm && (
+                      <AddProfessionalForm
+                        onClose={() => setShowAddForm(false)}
+                        onAddProfessional={handleAddProfessional}
+                      />
+                    )}
+                  </AnimatePresence>
+
+                  {/* Professional list — scroll interno */}
+                  <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+                    {!hasFetched ? (
+                      <>
+                        {Array.from({ length: 3 }).map((_, i) => (
+                          // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton list
+                          <Skeleton key={i} className="h-[88px] w-full rounded-xl" />
+                        ))}
+                      </>
+                    ) : (
+                      <AnimatePresence mode="popLayout">
+                        {filtered.map((p) => (
+                          <ProfessionalCard
+                            key={p.id}
+                            professional={p}
+                            onRemove={() => handleRemoveProfessional(p.id)}
+                            onRestore={() => handleRestoreProfessional(p.id)}
+                            canRestore
+                          />
+                        ))}
+                      </AnimatePresence>
+                    )}
+                    {hasFetched && filtered.length === 0 && (
+                      <div className="card-base p-10 text-center text-muted-foreground text-sm">
+                        {search ? 'Nenhum profissional encontrado.' : 'Nenhum profissional nesta categoria.'}
+                      </div>
+                    )}
                   </div>
                 </div>
-                {latestInviteCode ? (
-                  <p className="mt-3 text-xs text-muted-foreground">
-                    Último código gerado: <code className="bg-muted px-1 py-0.5 rounded font-mono">{latestInviteCode}</code>
-                  </p>
-                ) : null}
-                {inviteCodes.length === 0 ? (
-                  <p className="mt-4 text-sm text-muted-foreground">Nenhum código de convite gerado ainda.</p>
-                ) : (
-                  <div className="mt-4 grid gap-3 md:grid-cols-2">
-                    {inviteCodes.map((invite) => (
-                      <article key={invite.id} className="rounded-xl bg-background p-4 shadow-sm">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <p className="text-sm font-medium text-foreground">{invite.sectorName}</p>
-                            <p className="text-xs text-muted-foreground font-mono mt-0.5">{invite.code}</p>
-                          </div>
-                          <Badge className={invite.status === 'ATIVO'
-                            ? 'border border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-900/30 dark:text-green-300'
-                            : 'border border-zinc-200 bg-zinc-100 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400'
-                          }>
-                            {invite.status}
-                          </Badge>
-                        </div>
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          Emitido por {invite.issuedBy} · expira em {invite.expiresAt}
+              )}
+
+              {activeTab === 'convites' && (
+                <div className="flex h-full flex-col gap-3">
+                  <section className="card-base shrink-0 p-4 sm:p-5">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                      <div>
+                        <h2 className="font-display text-base font-semibold text-foreground">Convites para cadastro médico</h2>
+                        <p className="mt-1 text-xs text-muted-foreground sm:text-sm">
+                          Compartilhe os códigos com médicos para auto-cadastro via <code className="text-xs bg-muted px-1 py-0.5 rounded">/invite</code>.
                         </p>
-                      </article>
-                    ))}
+                      </div>
+                      <div className="w-full space-y-2 sm:max-w-xs">
+                        <div className="space-y-1">
+                          <Label htmlFor="inviteSectorName" className="text-xs text-muted-foreground">
+                            Setor / especialidade
+                          </Label>
+                          <Input
+                            id="inviteSectorName"
+                            value={inviteSectorName}
+                            onChange={(event) => setInviteSectorName(event.target.value)}
+                            placeholder="Ex.: UTI Adulto"
+                            list="invite-sector-suggestions"
+                            className="h-9"
+                          />
+                          {inviteSectorSuggestions.length > 0 ? (
+                            <datalist id="invite-sector-suggestions">
+                              {inviteSectorSuggestions.map((sector) => (
+                                <option key={sector} value={sector} />
+                              ))}
+                            </datalist>
+                          ) : null}
+                        </div>
+                        <LoadingButton size="sm" className="gap-1.5 w-full sm:w-auto" onClick={() => void handleGenerateInviteCode()} loading={isGeneratingInvite} loadingText="Gerando...">
+                          <Plus className="h-3.5 w-3.5" />
+                          Gerar código
+                        </LoadingButton>
+                      </div>
+                    </div>
+                    {latestInviteCode ? (
+                      <p className="mt-3 text-xs text-muted-foreground">
+                        Último código gerado: <code className="bg-muted px-1 py-0.5 rounded font-mono">{latestInviteCode}</code>
+                      </p>
+                    ) : null}
+                  </section>
+
+                  {/* Lista de convites — scroll interno */}
+                  <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+                    {inviteCodes.length === 0 ? (
+                      <div className="text-muted-foreground bg-background/60 rounded-xl border border-dashed border-border p-6 text-center text-sm">
+                        Nenhum código de convite gerado ainda.
+                      </div>
+                    ) : (
+                      <div className="grid gap-2 md:grid-cols-2">
+                        {inviteCodes.map((invite) => (
+                          <article key={invite.id} className="rounded-xl bg-background p-3 shadow-sm">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-foreground truncate">{invite.sectorName}</p>
+                                <p className="text-xs text-muted-foreground font-mono mt-0.5 truncate">{invite.code}</p>
+                              </div>
+                              <Badge className={invite.status === 'ATIVO'
+                                ? 'border border-green-200 bg-green-50 text-green-700 dark:border-green-900 dark:bg-green-900/30 dark:text-green-300'
+                                : 'border border-zinc-200 bg-zinc-100 text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400'
+                              }>
+                                {invite.status}
+                              </Badge>
+                            </div>
+                            <p className="mt-2 text-[11px] text-muted-foreground">
+                              Emitido por {invite.issuedBy} · expira em {invite.expiresAt}
+                            </p>
+                          </article>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                )}
-              </section>
-            )}
-          </TabContent>
+                </div>
+              )}
+            </TabContent>
+          </div>
         </div>
       </PageTransition>
     </>

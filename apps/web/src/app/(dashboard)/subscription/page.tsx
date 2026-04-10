@@ -1,11 +1,12 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, CreditCard, ShieldCheck, Sparkles } from 'lucide-react'
+import { Check, CreditCard, Gauge, ShieldCheck, Sparkles } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { Header } from '@/components/layout/header'
 import { PageTransition } from '@/components/shared/page-transition'
+import { AnimatedTabs, TabContent } from '@/components/ui/animated-tabs'
 import { Badge } from '@/components/ui/badge'
 import { LoadingButton } from '@/components/ui/loading-button'
 import { getApiClient } from '@/lib/api'
@@ -271,6 +272,13 @@ export default function SubscriptionPage() {
     STATUS_BADGE_CLASSES[currentStatus] ??
     'border border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-900/30 dark:text-amber-300'
 
+  const [activeTab, setActiveTab] = useState<string>('atual')
+
+  const SUBSCRIPTION_TABS = [
+    { id: 'atual', label: 'Meu plano', icon: Gauge },
+    { id: 'trocar', label: 'Trocar plano', icon: CreditCard },
+  ]
+
   return (
     <>
       <Header
@@ -279,168 +287,175 @@ export default function SubscriptionPage() {
       />
 
       <PageTransition>
-      <div className="space-y-6 p-4 sm:p-6">
-        <section className="border-border bg-card shadow-card rounded-2xl border p-5 sm:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="text-muted-foreground text-xs uppercase tracking-wide">Plano atual</p>
-              <h2 className="text-foreground mt-1 text-xl font-bold sm:text-2xl">
-                {currentPlanName}
-              </h2>
-              <p className="text-muted-foreground mt-1 text-sm">
-                Cobrança mensal ativa com gestão de limites por organização.
-              </p>
-              {trialEndsAt && currentStatus === 'TRIAL' && (
-                <p className="text-muted-foreground mt-1 text-xs">
-                  Trial até {new Date(trialEndsAt).toLocaleDateString('pt-BR')}
-                </p>
-              )}
-            </div>
-
-            <Badge className={statusBadgeClass}>{statusLabel}</Badge>
+        <div className="flex flex-col gap-4 p-4 sm:p-6 lg:h-[calc(100dvh-118px)] lg:overflow-hidden">
+          <div className="shrink-0">
+            <AnimatedTabs
+              tabs={SUBSCRIPTION_TABS}
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+              layoutId="subscription-tab"
+            />
           </div>
 
-          <div className="mt-5 grid gap-3 md:grid-cols-3">
-            {usageItems.map((item) => {
-              const usagePercentage =
-                item.limit > 0 ? Math.round((item.used / item.limit) * 100) : 0
-              return (
-                <article
-                  key={item.label}
-                  className="border-border bg-background rounded-xl border p-4"
-                >
-                  <p className="text-muted-foreground text-xs uppercase tracking-wide">
-                    {item.label}
-                  </p>
-                  <p className="text-foreground mt-2 text-lg font-semibold">
-                    {item.used} / {item.limit}
-                  </p>
-                  <div className="bg-muted mt-3 h-2 overflow-hidden rounded-full">
-                    <div
-                      className="bg-brand-500 h-full rounded-full"
-                      style={{ width: `${Math.min(usagePercentage, 100)}%` }}
-                    />
-                  </div>
-                  <p className="text-muted-foreground mt-2 text-xs">
-                    {usagePercentage}% da capacidade usada
-                  </p>
-                </article>
-              )
-            })}
-          </div>
-
-          <div className="border-border bg-background mt-5 rounded-xl border p-4">
-            <p className="text-muted-foreground text-xs uppercase tracking-wide">Suporte</p>
-            <p className="text-foreground mt-2 text-sm">{supportText}</p>
-          </div>
-        </section>
-
-        <section className="border-border bg-card shadow-card rounded-2xl border p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p className="text-muted-foreground text-xs uppercase tracking-wide">
-                Aquisição de plano
-              </p>
-              <h3 className="text-foreground mt-1 text-xl font-bold">
-                Contrate ou altere seu plano
-              </h3>
-              <p className="text-muted-foreground mt-1 text-sm">
-                Cobrança Stripe com os mesmos valores da landing page.
-              </p>
-            </div>
-            <div className="border-brand-200 bg-brand-50 text-brand-700 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              Checkout seguro via Stripe
-            </div>
-          </div>
-
-          <div className="mt-5 grid gap-4 xl:grid-cols-3">
-            {PLAN_CATALOG.map((plan) => {
-              const isCurrentPlan = plan.key === currentPlan && currentStatus === 'ACTIVE'
-              const isLoading = processingPlan === plan.key
-
-              return (
-                <article
-                  key={plan.key}
-                  className={`rounded-2xl border p-4 sm:p-5 ${
-                    plan.featured
-                      ? 'border-brand-300 bg-brand-50/40 shadow-[0_12px_32px_rgba(43,181,171,0.16)]'
-                      : 'border-border bg-background'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-3">
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+            <TabContent activeTab={activeTab}>
+              {activeTab === 'atual' && (
+                <section className="card-base p-4 sm:p-5">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
-                      <p className="text-muted-foreground text-xs uppercase tracking-wide">
-                        {plan.name}
+                      <p className="text-muted-foreground text-[10px] uppercase tracking-wide">
+                        Plano atual
                       </p>
-                      <div className="mt-2 flex items-end gap-1">
-                        <span className="text-foreground text-3xl font-bold">
-                          {toCurrency(plan.monthlyPriceInCents)}
-                        </span>
-                        <span className="text-muted-foreground mb-1 text-xs">/mês</span>
-                      </div>
+                      <h2 className="text-foreground mt-1 text-lg font-bold sm:text-xl">
+                        {currentPlanName}
+                      </h2>
+                      <p className="text-muted-foreground mt-0.5 text-xs sm:text-sm">
+                        Cobrança mensal · gestão de limites por organização.
+                      </p>
+                      {trialEndsAt && currentStatus === 'TRIAL' && (
+                        <p className="text-muted-foreground mt-1 text-[11px]">
+                          Trial até {new Date(trialEndsAt).toLocaleDateString('pt-BR')}
+                        </p>
+                      )}
                     </div>
-                    {plan.featured ? (
-                      <Badge className="border-brand-300 bg-brand-100 text-brand-800 border">
-                        <Sparkles className="mr-1 h-3.5 w-3.5" />
-                        Mais escolhido
-                      </Badge>
-                    ) : null}
+                    <Badge className={statusBadgeClass}>{statusLabel}</Badge>
                   </div>
 
-                  <p className="text-muted-foreground mt-2 text-sm">{plan.subtitle}</p>
-
-                  <div className="mt-4 grid grid-cols-3 gap-2">
-                    {plan.highlights.map((highlight) => (
-                      <div
-                        key={highlight}
-                        className="bg-muted rounded-lg px-2 py-2 text-center text-[11px] font-semibold"
-                      >
-                        {highlight}
-                      </div>
-                    ))}
+                  <div className="mt-4 grid gap-2 sm:grid-cols-3">
+                    {usageItems.map((item) => {
+                      const usagePercentage =
+                        item.limit > 0 ? Math.round((item.used / item.limit) * 100) : 0
+                      return (
+                        <article
+                          key={item.label}
+                          className="border-border bg-background rounded-xl border px-3 py-2.5"
+                        >
+                          <p className="text-muted-foreground text-[10px] uppercase tracking-wide">
+                            {item.label}
+                          </p>
+                          <p className="text-foreground mt-1 text-base font-semibold">
+                            {item.used} / {item.limit}
+                          </p>
+                          <div className="bg-muted mt-2 h-1.5 overflow-hidden rounded-full">
+                            <div
+                              className="bg-brand-500 h-full rounded-full"
+                              style={{ width: `${Math.min(usagePercentage, 100)}%` }}
+                            />
+                          </div>
+                          <p className="text-muted-foreground mt-1 text-[10px]">
+                            {usagePercentage}% usado
+                          </p>
+                        </article>
+                      )
+                    })}
                   </div>
 
-                  <ul className="mt-4 space-y-2">
-                    {plan.features.map((feature) => (
-                      <li
-                        key={feature}
-                        className="text-foreground/90 flex items-start gap-2 text-sm"
-                      >
-                        <Check className="text-brand-700 mt-0.5 h-4 w-4" />
-                        <span>{feature}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  <div className="border-border bg-background mt-3 rounded-xl border px-3 py-2.5">
+                    <p className="text-muted-foreground text-[10px] uppercase tracking-wide">
+                      Suporte incluso
+                    </p>
+                    <p className="text-foreground mt-1 text-sm">{supportText}</p>
+                  </div>
+                </section>
+              )}
 
-                  <LoadingButton
-                    onClick={() => handleStartCheckout(plan.key)}
-                    className="mt-5 w-full"
-                    variant={isCurrentPlan ? 'secondary' : 'default'}
-                    disabled={processingPlan !== null && !isLoading}
-                    loading={isLoading}
-                    loadingText="Processando..."
-                  >
-                    {isCurrentPlan ? (
-                      'Plano atual'
-                    ) : (
-                      <>
-                        <CreditCard className="mr-2 h-4 w-4" />
-                        Assinar com Stripe
-                      </>
-                    )}
-                  </LoadingButton>
-                </article>
-              )
-            })}
+              {activeTab === 'trocar' && (
+                <div className="space-y-3">
+                  <div className="border-brand-200 bg-brand-50 text-brand-700 inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium">
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Checkout seguro via Stripe
+                  </div>
+
+                  <div className="grid gap-3 xl:grid-cols-3">
+                    {PLAN_CATALOG.map((plan) => {
+                      const isCurrentPlan = plan.key === currentPlan && currentStatus === 'ACTIVE'
+                      const isLoading = processingPlan === plan.key
+
+                      return (
+                        <article
+                          key={plan.key}
+                          className={`rounded-2xl border p-4 ${
+                            plan.featured
+                              ? 'border-brand-300 bg-brand-50/40 shadow-[0_12px_32px_rgba(43,181,171,0.16)]'
+                              : 'border-border bg-background'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div>
+                              <p className="text-muted-foreground text-[10px] uppercase tracking-wide">
+                                {plan.name}
+                              </p>
+                              <div className="mt-1 flex items-end gap-1">
+                                <span className="text-foreground text-2xl font-bold">
+                                  {toCurrency(plan.monthlyPriceInCents)}
+                                </span>
+                                <span className="text-muted-foreground mb-1 text-xs">/mês</span>
+                              </div>
+                            </div>
+                            {plan.featured ? (
+                              <Badge className="border-brand-300 bg-brand-100 text-brand-800 border text-[10px]">
+                                <Sparkles className="mr-1 h-3 w-3" />
+                                Mais escolhido
+                              </Badge>
+                            ) : null}
+                          </div>
+
+                          <p className="text-muted-foreground mt-2 text-xs">{plan.subtitle}</p>
+
+                          <div className="mt-3 grid grid-cols-3 gap-1.5">
+                            {plan.highlights.map((highlight) => (
+                              <div
+                                key={highlight}
+                                className="bg-muted rounded-lg px-2 py-1.5 text-center text-[10px] font-semibold"
+                              >
+                                {highlight}
+                              </div>
+                            ))}
+                          </div>
+
+                          <ul className="mt-3 space-y-1.5">
+                            {plan.features.map((feature) => (
+                              <li
+                                key={feature}
+                                className="text-foreground/90 flex items-start gap-2 text-xs"
+                              >
+                                <Check className="text-brand-700 mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                <span>{feature}</span>
+                              </li>
+                            ))}
+                          </ul>
+
+                          <LoadingButton
+                            onClick={() => handleStartCheckout(plan.key)}
+                            className="mt-4 w-full"
+                            variant={isCurrentPlan ? 'secondary' : 'default'}
+                            disabled={processingPlan !== null && !isLoading}
+                            loading={isLoading}
+                            loadingText="Processando..."
+                          >
+                            {isCurrentPlan ? (
+                              'Plano atual'
+                            ) : (
+                              <>
+                                <CreditCard className="mr-2 h-4 w-4" />
+                                Assinar
+                              </>
+                            )}
+                          </LoadingButton>
+                        </article>
+                      )
+                    })}
+                  </div>
+
+                  <p className="text-muted-foreground text-[11px]">
+                    Após o pagamento, a Stripe retorna para o app e a assinatura é atualizada no próximo
+                    ciclo de sincronização.
+                  </p>
+                </div>
+              )}
+            </TabContent>
           </div>
-
-          <p className="text-muted-foreground mt-4 text-xs">
-            Após o pagamento, a Stripe retorna para o app e a assinatura é atualizada no próximo
-            ciclo de sincronização.
-          </p>
-        </section>
-      </div>
+        </div>
       </PageTransition>
     </>
   )
