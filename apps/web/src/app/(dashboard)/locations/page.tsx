@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import {
   Activity,
   AlertTriangle,
+  ChevronDown,
   Gauge,
   Landmark,
   PencilLine,
@@ -434,17 +435,17 @@ export default function LocationsPage() {
       />
 
       <PageTransition>
-        <div className="space-y-5 p-4 sm:p-6">
-          <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="flex flex-col gap-4 p-4 sm:p-6 lg:h-[calc(100dvh-118px)] lg:overflow-hidden">
+          <section className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
             {[
               {
-                label: 'Setores cadastrados',
+                label: 'Cadastrados',
                 value: locations.length,
                 icon: Landmark,
                 className: 'text-foreground',
               },
               {
-                label: 'Setores ativos',
+                label: 'Ativos',
                 value: activeLocations.length,
                 icon: Activity,
                 className: 'text-brand-700',
@@ -456,25 +457,25 @@ export default function LocationsPage() {
                 className: 'text-red-600',
               },
               {
-                label: 'Custo mensal ativo',
+                label: 'Custo mensal',
                 value: formatCurrency(totalMonthlyCost),
                 icon: Gauge,
                 className: 'text-foreground',
               },
             ].map((item) => (
-              <article key={item.label} className="card-base p-4">
+              <article key={item.label} className="card-base px-3 py-2.5 sm:px-4 sm:py-3">
                 <div className="flex items-center justify-between">
-                  <item.icon className="text-brand-500 h-4 w-4" />
-                  <span className={cn('font-display text-xl font-bold', item.className)}>
+                  <item.icon className="text-brand-500 h-3.5 w-3.5" />
+                  <span className={cn('font-display text-lg font-bold sm:text-xl', item.className)}>
                     {item.value}
                   </span>
                 </div>
-                <p className="text-muted-foreground mt-1.5 text-[11px]">{item.label}</p>
+                <p className="text-muted-foreground mt-1 text-[10px] uppercase tracking-wide">{item.label}</p>
               </article>
             ))}
           </section>
 
-          <section className="card-base space-y-3 p-4">
+          <section className="card-base shrink-0 space-y-3 p-3 sm:p-4">
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative min-w-[220px] flex-1">
                 <Search className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2" />
@@ -554,289 +555,294 @@ export default function LocationsPage() {
             )}
           </AnimatePresence>
 
-          <StaggerList className="grid gap-4 lg:grid-cols-2">
-            <AnimatePresence mode="popLayout">
-              {filteredLocations.map((location) => {
-                const usage = usageByLocation.get(location.id) ?? { schedules: 0, extras: 0 }
-                const totalLinks = usage.schedules + usage.extras
-                const isEditing = editingLocationId === location.id
+          {/* Lista de setores — scroll interno */}
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+            {!hasFetched && filteredLocations.length === 0 ? (
+              <div className="grid gap-3 lg:grid-cols-2">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton list
+                  <Skeleton key={i} className="h-[88px] w-full rounded-xl" />
+                ))}
+              </div>
+            ) : filteredLocations.length === 0 ? (
+              <div className="card-base py-10 text-center">
+                <ShieldAlert className="text-muted-foreground/40 mx-auto mb-3 h-9 w-9" />
+                <p className="text-foreground text-sm font-medium">Nenhum setor encontrado</p>
+                <p className="text-muted-foreground mt-1 text-xs">
+                  Ajuste os filtros ou inclua um novo setor para iniciar a gestão.
+                </p>
+              </div>
+            ) : (
+              <StaggerList className="grid gap-2.5 lg:grid-cols-2">
+                <AnimatePresence mode="popLayout">
+                  {filteredLocations.map((location) => {
+                    const usage = usageByLocation.get(location.id) ?? { schedules: 0, extras: 0 }
+                    const totalLinks = usage.schedules + usage.extras
+                    const isEditing = editingLocationId === location.id
+                    const isExpanded = expandedLocationId === location.id
 
-                if (isEditing) {
-                  return (
-                    <motion.div key={location.id} layout>
-                      <LocationEditorCard
-                        mode="edit"
-                        initialLocation={location}
-                        onSubmit={(input) => handleUpdateLocation(location.id, input)}
-                        onCancel={() => setEditingLocationId(null)}
-                      />
-                    </motion.div>
-                  )
-                }
+                    if (isEditing) {
+                      return (
+                        <motion.div key={location.id} layout>
+                          <LocationEditorCard
+                            mode="edit"
+                            initialLocation={location}
+                            onSubmit={(input) => handleUpdateLocation(location.id, input)}
+                            onCancel={() => setEditingLocationId(null)}
+                          />
+                        </motion.div>
+                      )
+                    }
 
-                return (
-                  <StaggerItem key={location.id}>
-                    <motion.article
-                      layout
-                      whileHover={{ y: -2 }}
-                      className={cn(
-                        'card-base border-border/80 p-5 transition-all',
-                        !location.isActive && 'opacity-70 grayscale-[0.25]',
-                      )}
-                    >
-                      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <h3 className="font-display text-foreground text-lg font-bold">
-                              {location.name}
-                            </h3>
-                            <Badge className={criticalityClassName[location.criticality]}>
-                              Criticidade {location.criticality}
-                            </Badge>
-                            <Badge
-                              variant="outline"
-                              className={cn(
-                                location.isActive
-                                  ? 'border-green-200 bg-green-50 text-green-700'
-                                  : 'border-zinc-200 bg-zinc-50 text-zinc-700',
-                              )}
-                            >
-                              {location.isActive ? 'Ativo' : 'Inativo'}
-                            </Badge>
-                          </div>
-                          <p className="text-muted-foreground mt-1 text-xs">
-                            Vínculos: {usage.schedules} escala(s) · {usage.extras} turno(s) extra(s)
-                          </p>
-                        </div>
-
-                        <div className="flex flex-wrap gap-1.5">
-                          <Button
+                    return (
+                      <StaggerItem key={location.id}>
+                        <motion.article
+                          layout
+                          className={cn(
+                            'card-base overflow-hidden border-border/80 transition-all',
+                            !location.isActive && 'opacity-70 grayscale-[0.25]',
+                            isExpanded && 'ring-1 ring-brand-200 dark:ring-brand-900/40',
+                          )}
+                        >
+                          {/* Linha compacta clicável */}
+                          <button
                             type="button"
-                            size="sm"
-                            variant="outline"
-                            className="h-8 gap-1.5 text-xs"
                             onClick={() => {
-                              const nextId = expandedLocationId === location.id ? null : location.id
+                              const nextId = isExpanded ? null : location.id
                               setExpandedLocationId(nextId)
                               if (nextId) void loadLocationProfessionals(nextId)
                             }}
+                            className="hover:bg-accent/30 flex w-full items-center gap-3 px-4 py-3 text-left transition-colors"
                           >
-                            <Users className="h-3.5 w-3.5" />
-                            Médicos
-                          </Button>
-                          <LoadingButton
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="h-8 text-xs"
-                            onClick={() => void handleToggleActive(location)}
-                            loading={togglingLocationId === location.id}
-                            loadingText={location.isActive ? 'Desativando...' : 'Ativando...'}
-                          >
-                            {location.isActive ? 'Desativar' : 'Ativar'}
-                          </LoadingButton>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="h-8 gap-1.5 text-xs"
-                            onClick={() => setEditingLocationId(location.id)}
-                          >
-                            <PencilLine className="h-3.5 w-3.5" />
-                            Editar
-                          </Button>
-                          <LoadingButton
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            className="h-8 gap-1.5 text-xs text-red-600 hover:text-red-700"
-                            onClick={() => void handleDeleteLocation(location)}
-                            disabled={totalLinks > 0}
-                            loading={deletingLocationId === location.id}
-                            loadingText="Excluindo..."
-                            title={
-                              totalLinks > 0
-                                ? 'Remova vínculos de escala antes de excluir este setor.'
-                                : undefined
-                            }
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Excluir
-                          </LoadingButton>
-                        </div>
-                      </div>
-
-                      <div className="space-y-3">
-                        <div className="flex items-center justify-between text-sm">
-                          <span className="text-muted-foreground">Ocupação assistencial</span>
-                          <span className="text-foreground font-medium">
-                            {location.occupancyRate}%
-                          </span>
-                        </div>
-                        <div className="bg-muted h-2 overflow-hidden rounded-full">
-                          <div
-                            className="bg-brand-500 h-full rounded-full"
-                            style={{ width: `${location.occupancyRate}%` }}
-                          />
-                        </div>
-
-                        <div className="grid gap-3 pt-1 text-sm sm:grid-cols-3">
-                          <div className="border-border bg-background rounded-xl border px-3 py-2.5">
-                            <p className="text-muted-foreground text-[11px]">
-                              Profissionais ativos
-                            </p>
-                            <p className="text-foreground mt-1 inline-flex items-center gap-1 text-sm font-medium">
-                              <UserCheck className="text-brand-500 h-3.5 w-3.5" />
-                              {location.activeProfessionals}
-                            </p>
-                          </div>
-                          <div className="border-border bg-background rounded-xl border px-3 py-2.5">
-                            <p className="text-muted-foreground text-[11px]">Plantões pendentes</p>
-                            <p className="text-foreground mt-1 inline-flex items-center gap-1 text-sm font-medium">
-                              <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />
-                              {location.pendingShifts}
-                            </p>
-                          </div>
-                          <div className="border-border bg-background rounded-xl border px-3 py-2.5">
-                            <p className="text-muted-foreground text-[11px]">Custo mensal</p>
-                            <p className="text-foreground mt-1 inline-flex items-center gap-1 text-sm font-medium">
-                              <Landmark className="h-3.5 w-3.5 text-emerald-600" />
-                              {formatCurrency(location.monthlyCost)}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Collapsible professionals section */}
-                      <AnimatePresence>
-                        {expandedLocationId === location.id && (
-                          <motion.div
-                            initial={{ opacity: 0, height: 0 }}
-                            animate={{ opacity: 1, height: 'auto' }}
-                            exit={{ opacity: 0, height: 0 }}
-                            transition={{ duration: 0.2 }}
-                            className="overflow-hidden"
-                          >
-                            <div className="mt-4 border-t border-border pt-4">
-                              <p className="text-xs font-semibold text-foreground mb-2">
-                                Médicos do setor ({locationProfessionals.get(location.id)?.length ?? 0})
-                              </p>
-
-                              {isLoadingProfessionals && !locationProfessionals.has(location.id) ? (
-                                <div className="space-y-1.5">
-                                  {Array.from({ length: 2 }).map((_, i) => (
-                                    // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton list
-                                    <Skeleton key={i} className="h-10 w-full rounded-lg" />
-                                  ))}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2">
+                                <h3 className="font-display text-foreground truncate text-sm font-semibold sm:text-base">
+                                  {location.name}
+                                </h3>
+                                <span
+                                  className={cn(
+                                    'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-medium',
+                                    criticalityClassName[location.criticality],
+                                  )}
+                                >
+                                  {location.criticality}
+                                </span>
+                                {!location.isActive && (
+                                  <Badge variant="outline" className="border-zinc-200 bg-zinc-50 text-[10px] text-zinc-600">
+                                    Inativo
+                                  </Badge>
+                                )}
+                              </div>
+                              <div className="mt-2 flex items-center gap-2">
+                                <div className="bg-muted h-1.5 w-full overflow-hidden rounded-full">
+                                  <div
+                                    className="bg-brand-500 h-full rounded-full transition-all"
+                                    style={{ width: `${location.occupancyRate}%` }}
+                                  />
                                 </div>
-                              ) : (locationProfessionals.get(location.id)?.length ?? 0) === 0 ? (
-                                <p className="text-xs text-muted-foreground py-2">
-                                  Nenhum médico vinculado a este setor.
-                                </p>
-                              ) : (
-                                <div className="space-y-1.5">
-                                  {(locationProfessionals.get(location.id) ?? []).map((lp) => (
-                                    <div
-                                      key={lp.id}
-                                      className="flex items-center justify-between gap-2 rounded-lg bg-muted/50 px-3 py-2"
-                                    >
-                                      <div className="min-w-0">
-                                        <p className="text-sm font-medium text-foreground truncate">
-                                          {lp.user.name}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                          {lp.user.specialty}
-                                          {lp.user.crm ? ` · ${lp.user.crm}` : ''}
-                                        </p>
-                                      </div>
-                                      <LoadingButton
-                                        type="button"
-                                        variant="ghost"
-                                        size="sm"
-                                        className="h-7 text-xs text-red-600 hover:text-red-700"
-                                        onClick={() =>
-                                          void handleRemoveProfessionalFromLocation(location.id, lp.userId)
-                                        }
-                                        loading={removingProfessionalKey === `${location.id}-${lp.userId}`}
-                                        loadingText="Removendo..."
-                                      >
-                                        Remover
-                                      </LoadingButton>
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-
-                              {/* Add professional select */}
-                              {(() => {
-                                const assignedUserIds = new Set(
-                                  (locationProfessionals.get(location.id) ?? []).map((lp) => lp.userId),
-                                )
-                                const availableProfessionals = allProfessionals.filter(
-                                  (p) =>
-                                    p.hospitalStatus === 'ATIVO' &&
-                                    !assignedUserIds.has(p.userId),
-                                )
-
-                                if (availableProfessionals.length === 0) return null
-
-                                return (
-                                  <div className="mt-3">
-                                    <select
-                                      className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-brand-500/30"
-                                      value=""
-                                      disabled={addingProfessionalToLocationId === location.id}
-                                      onChange={(e) => {
-                                        if (e.target.value) {
-                                          void handleAddProfessionalToLocation(
-                                            location.id,
-                                            e.target.value,
-                                          )
-                                        }
-                                      }}
-                                    >
-                                      <option value="">
-                                        {addingProfessionalToLocationId === location.id
-                                          ? 'Adicionando...'
-                                          : 'Adicionar médico...'}
-                                      </option>
-                                      {availableProfessionals.map((p) => (
-                                        <option key={p.userId} value={p.userId}>
-                                          {p.name} — {p.specialty}
-                                          {p.crm ? ` (${p.crm})` : ''}
-                                        </option>
-                                      ))}
-                                    </select>
-                                  </div>
-                                )
-                              })()}
+                                <span className="text-muted-foreground shrink-0 text-[11px] font-medium">
+                                  {location.occupancyRate}%
+                                </span>
+                              </div>
                             </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </motion.article>
-                  </StaggerItem>
-                )
-              })}
-            </AnimatePresence>
-          </StaggerList>
+                            <ChevronDown
+                              className={cn(
+                                'text-muted-foreground h-4 w-4 shrink-0 transition-transform',
+                                isExpanded && 'rotate-180',
+                              )}
+                            />
+                          </button>
 
-          {!hasFetched && filteredLocations.length === 0 ? (
-            <div className="grid gap-4 lg:grid-cols-2">
-              {Array.from({ length: 4 }).map((_, i) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton list
-                <Skeleton key={i} className="h-[160px] w-full rounded-xl" />
-              ))}
-            </div>
-          ) : filteredLocations.length === 0 ? (
-            <div className="card-base py-10 text-center">
-              <ShieldAlert className="text-muted-foreground/40 mx-auto mb-3 h-9 w-9" />
-              <p className="text-foreground text-sm font-medium">Nenhum setor encontrado</p>
-              <p className="text-muted-foreground mt-1 text-xs">
-                Ajuste os filtros ou inclua um novo setor para iniciar a gestão.
-              </p>
-            </div>
-          ) : null}
+                          {/* Painel expandido com métricas + ações + médicos */}
+                          <AnimatePresence>
+                            {isExpanded && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: 'auto' }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{ duration: 0.2 }}
+                                className="overflow-hidden"
+                              >
+                                <div className="border-border/60 space-y-4 border-t px-4 py-4">
+                                  <p className="text-muted-foreground text-[11px]">
+                                    Vínculos: {usage.schedules} escala(s) · {usage.extras} turno(s) extra(s)
+                                  </p>
+
+                                  {/* Métricas */}
+                                  <div className="grid grid-cols-3 gap-2 text-sm">
+                                    <div className="border-border bg-background rounded-lg border px-2 py-2">
+                                      <p className="text-muted-foreground text-[10px]">Médicos</p>
+                                      <p className="text-foreground mt-0.5 inline-flex items-center gap-1 text-sm font-semibold">
+                                        <UserCheck className="text-brand-500 h-3 w-3" />
+                                        {location.activeProfessionals}
+                                      </p>
+                                    </div>
+                                    <div className="border-border bg-background rounded-lg border px-2 py-2">
+                                      <p className="text-muted-foreground text-[10px]">Pendentes</p>
+                                      <p className="text-foreground mt-0.5 inline-flex items-center gap-1 text-sm font-semibold">
+                                        <AlertTriangle className="h-3 w-3 text-amber-500" />
+                                        {location.pendingShifts}
+                                      </p>
+                                    </div>
+                                    <div className="border-border bg-background rounded-lg border px-2 py-2">
+                                      <p className="text-muted-foreground text-[10px]">Custo</p>
+                                      <p className="text-foreground mt-0.5 inline-flex items-center gap-1 text-sm font-semibold">
+                                        <Landmark className="h-3 w-3 text-emerald-600" />
+                                        {formatCurrency(location.monthlyCost)}
+                                      </p>
+                                    </div>
+                                  </div>
+
+                                  {/* Ações */}
+                                  <div className="flex flex-wrap gap-1.5">
+                                    <LoadingButton
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-8 text-xs"
+                                      onClick={() => void handleToggleActive(location)}
+                                      loading={togglingLocationId === location.id}
+                                      loadingText={location.isActive ? 'Desativando...' : 'Ativando...'}
+                                    >
+                                      {location.isActive ? 'Desativar' : 'Ativar'}
+                                    </LoadingButton>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-8 gap-1.5 text-xs"
+                                      onClick={() => setEditingLocationId(location.id)}
+                                    >
+                                      <PencilLine className="h-3 w-3" />
+                                      Editar
+                                    </Button>
+                                    <LoadingButton
+                                      type="button"
+                                      size="sm"
+                                      variant="outline"
+                                      className="h-8 gap-1.5 text-xs text-red-600 hover:text-red-700"
+                                      onClick={() => void handleDeleteLocation(location)}
+                                      disabled={totalLinks > 0}
+                                      loading={deletingLocationId === location.id}
+                                      loadingText="Excluindo..."
+                                      title={
+                                        totalLinks > 0
+                                          ? 'Remova vínculos de escala antes de excluir este setor.'
+                                          : undefined
+                                      }
+                                    >
+                                      <Trash2 className="h-3 w-3" />
+                                      Excluir
+                                    </LoadingButton>
+                                  </div>
+
+                                  {/* Médicos do setor */}
+                                  <div className="border-border/40 border-t pt-3">
+                                    <p className="text-foreground mb-2 flex items-center gap-1.5 text-xs font-semibold">
+                                      <Users className="h-3.5 w-3.5" />
+                                      Médicos do setor ({locationProfessionals.get(location.id)?.length ?? 0})
+                                    </p>
+
+                                    {isLoadingProfessionals && !locationProfessionals.has(location.id) ? (
+                                      <div className="space-y-1.5">
+                                        {Array.from({ length: 2 }).map((_, i) => (
+                                          // biome-ignore lint/suspicious/noArrayIndexKey: static skeleton list
+                                          <Skeleton key={i} className="h-10 w-full rounded-lg" />
+                                        ))}
+                                      </div>
+                                    ) : (locationProfessionals.get(location.id)?.length ?? 0) === 0 ? (
+                                      <p className="text-muted-foreground py-1 text-xs">
+                                        Nenhum médico vinculado.
+                                      </p>
+                                    ) : (
+                                      <div className="space-y-1.5">
+                                        {(locationProfessionals.get(location.id) ?? []).map((lp) => (
+                                          <div
+                                            key={lp.id}
+                                            className="bg-muted/50 flex items-center justify-between gap-2 rounded-lg px-3 py-2"
+                                          >
+                                            <div className="min-w-0">
+                                              <p className="text-foreground truncate text-sm font-medium">
+                                                {lp.user.name}
+                                              </p>
+                                              <p className="text-muted-foreground text-xs">
+                                                {lp.user.specialty}
+                                                {lp.user.crm ? ` · ${lp.user.crm}` : ''}
+                                              </p>
+                                            </div>
+                                            <LoadingButton
+                                              type="button"
+                                              variant="ghost"
+                                              size="sm"
+                                              className="h-7 text-xs text-red-600 hover:text-red-700"
+                                              onClick={() =>
+                                                void handleRemoveProfessionalFromLocation(location.id, lp.userId)
+                                              }
+                                              loading={removingProfessionalKey === `${location.id}-${lp.userId}`}
+                                              loadingText="Removendo..."
+                                            >
+                                              Remover
+                                            </LoadingButton>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    )}
+
+                                    {(() => {
+                                      const assignedUserIds = new Set(
+                                        (locationProfessionals.get(location.id) ?? []).map((lp) => lp.userId),
+                                      )
+                                      const availableProfessionals = allProfessionals.filter(
+                                        (p) =>
+                                          p.hospitalStatus === 'ATIVO' &&
+                                          !assignedUserIds.has(p.userId),
+                                      )
+
+                                      if (availableProfessionals.length === 0) return null
+
+                                      return (
+                                        <div className="mt-2">
+                                          <select
+                                            className="border-border bg-background text-foreground focus:ring-brand-500/30 w-full rounded-lg border px-3 py-2 text-sm focus:outline-none focus:ring-2"
+                                            value=""
+                                            disabled={addingProfessionalToLocationId === location.id}
+                                            onChange={(e) => {
+                                              if (e.target.value) {
+                                                void handleAddProfessionalToLocation(
+                                                  location.id,
+                                                  e.target.value,
+                                                )
+                                              }
+                                            }}
+                                          >
+                                            <option value="">
+                                              {addingProfessionalToLocationId === location.id
+                                                ? 'Adicionando...'
+                                                : 'Adicionar médico...'}
+                                            </option>
+                                            {availableProfessionals.map((p) => (
+                                              <option key={p.userId} value={p.userId}>
+                                                {p.name} — {p.specialty}
+                                                {p.crm ? ` (${p.crm})` : ''}
+                                              </option>
+                                            ))}
+                                          </select>
+                                        </div>
+                                      )
+                                    })()}
+                                  </div>
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </motion.article>
+                      </StaggerItem>
+                    )
+                  })}
+                </AnimatePresence>
+              </StaggerList>
+            )}
+          </div>
         </div>
       </PageTransition>
     </>

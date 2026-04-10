@@ -8,7 +8,6 @@ import {
   Building2,
   Camera,
   Check,
-  Mail,
   Phone,
   Plus,
   Shield,
@@ -349,128 +348,129 @@ export default function InstitutionPage() {
       <Header title="Instituição" subtitle="Perfil, gestão e configurações da organização" />
 
       <PageTransition>
-        <div className="space-y-5 p-4 sm:p-6 max-w-3xl mx-auto">
-          <AnimatedTabs
-            tabs={[...INSTITUTION_TABS]}
-            activeTab={activeTab}
-            onTabChange={setActiveTab}
-            layoutId="institution-tab"
-          />
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-4 sm:p-6 lg:h-[calc(100dvh-118px)] lg:overflow-hidden">
+          <div className="shrink-0">
+            <AnimatedTabs
+              tabs={[...INSTITUTION_TABS]}
+              activeTab={activeTab}
+              onTabChange={setActiveTab}
+              layoutId="institution-tab"
+            />
+          </div>
 
-          <TabContent activeTab={activeTab}>
+          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+            <TabContent activeTab={activeTab}>
             {/* ═══ TAB: Organização ═══ */}
             {activeTab === 'org' && (
-              <div className="space-y-5">
-                <section className="card-base p-6">
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5">
-                    <div className="relative group">
-                      <OrgAvatar name={form.name || institutionStore.name} logoUrl={institutionStore.logoUrl} size="lg" />
-                      <button
-                        type="button"
-                        onClick={() => fileInputRef.current?.click()}
-                        className={cn(
-                          'absolute inset-0 flex items-center justify-center rounded-2xl',
-                          'bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity',
-                          'cursor-pointer',
-                        )}
-                        aria-label="Alterar foto da instituição"
-                      >
-                        {isUploadingLogo ? <Check className="h-6 w-6 text-white" /> : <Camera className="h-6 w-6 text-white" />}
-                      </button>
-                      <input
-                        ref={fileInputRef}
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        className="hidden"
-                        onChange={(event) => void handleLogoChange(event)}
-                      />
-                    </div>
+              <section className="card-base p-4 sm:p-5">
+                <div className="flex items-center gap-4">
+                  <div className="group relative shrink-0">
+                    <OrgAvatar name={form.name || institutionStore.name} logoUrl={institutionStore.logoUrl} size="lg" />
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className={cn(
+                        'absolute inset-0 flex items-center justify-center rounded-2xl',
+                        'bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity',
+                        'cursor-pointer',
+                      )}
+                      aria-label="Alterar foto da instituição"
+                    >
+                      {isUploadingLogo ? <Check className="h-6 w-6 text-white" /> : <Camera className="h-6 w-6 text-white" />}
+                    </button>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp"
+                      className="hidden"
+                      onChange={(event) => void handleLogoChange(event)}
+                    />
+                  </div>
 
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <h2 className="font-display text-xl font-bold text-foreground truncate">
-                          {form.name || 'Instituição'}
-                        </h2>
-                        <Badge className="border-brand-200 bg-brand-50 text-brand-800 text-[11px]">
-                          {organizationId ? 'Conectado ao backend' : 'Carregando'}
-                        </Badge>
-                      </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h2 className="font-display text-foreground truncate text-lg font-bold">
+                        {form.name || 'Instituição'}
+                      </h2>
+                      <Badge className="border-brand-200 bg-brand-50 text-brand-800 text-[10px]">
+                        {organizationId ? 'Conectado' : 'Carregando'}
+                      </Badge>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap items-center gap-3">
                       <button
                         type="button"
                         onClick={() => fileInputRef.current?.click()}
-                        className="mt-2 inline-flex items-center gap-1.5 text-xs text-brand-600 hover:text-brand-700 font-medium transition-colors"
+                        className="text-brand-600 hover:text-brand-700 inline-flex items-center gap-1 text-[11px] font-medium transition-colors"
                         disabled={isUploadingLogo}
                       >
-                        <Camera className="h-3.5 w-3.5" />
-                        {institutionStore.logoUrl ? 'Alterar foto' : 'Adicionar foto da instituição'}
+                        <Camera className="h-3 w-3" />
+                        {institutionStore.logoUrl ? 'Alterar foto' : 'Adicionar foto'}
                       </button>
                       {institutionStore.logoUrl && (
                         <button
                           type="button"
                           onClick={() => void handleRemoveLogo()}
-                          className="ml-3 mt-2 inline-flex items-center gap-1.5 text-xs text-muted-foreground hover:text-status-urgent transition-colors"
+                          className="text-muted-foreground hover:text-status-urgent inline-flex items-center gap-1 text-[11px] transition-colors"
                           disabled={isSaving}
                         >
-                          <X className="h-3 w-3" />
-                          Remover foto
+                          <X className="h-2.5 w-2.5" />
+                          Remover
                         </button>
                       )}
                     </div>
                   </div>
-                </section>
+                </div>
 
-                <section className="card-base p-6">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="sm:col-span-2">
-                      <FieldGroup label="Nome oficial" icon={Building2}>
-                        <Input
-                          value={form.name}
-                          onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-                          placeholder="Hospital São Gabriel"
-                          disabled={isLoading}
-                        />
-                      </FieldGroup>
-                    </div>
-
-                    <FieldGroup label="CNPJ" icon={Building2}>
+                <div className="border-border/60 mt-4 grid gap-3 border-t pt-4 sm:grid-cols-2">
+                  <div className="sm:col-span-2">
+                    <FieldGroup label="Nome oficial" icon={Building2}>
                       <Input
-                        value={form.cnpj}
-                        onChange={(e) => setForm((f) => ({ ...f, cnpj: e.target.value }))}
-                        placeholder="00.000.000/0001-00"
-                        disabled={isLoading}
-                      />
-                    </FieldGroup>
-
-                    <FieldGroup label="Telefone" icon={Phone}>
-                      <Input
-                        value={form.phone}
-                        onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-                        placeholder="(11) 3456-7890"
+                        value={form.name}
+                        onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                        placeholder="Hospital São Gabriel"
                         disabled={isLoading}
                       />
                     </FieldGroup>
                   </div>
 
-                  <div className="mt-6 flex justify-end">
-                    <LoadingButton
-                      onClick={() => void handleSave()}
-                      className="gap-2 min-w-[120px]"
+                  <FieldGroup label="CNPJ" icon={Building2}>
+                    <Input
+                      value={form.cnpj}
+                      onChange={(e) => setForm((f) => ({ ...f, cnpj: e.target.value }))}
+                      placeholder="00.000.000/0001-00"
                       disabled={isLoading}
-                      loading={isSaving}
-                      loadingText="Salvando..."
-                    >
-                      {saved ? (
-                        <>
-                          <Check className="h-4 w-4" />
-                          Salvo!
-                        </>
-                      ) : (
-                        'Salvar alterações'
-                      )}
-                    </LoadingButton>
-                  </div>
-                </section>
-              </div>
+                    />
+                  </FieldGroup>
+
+                  <FieldGroup label="Telefone" icon={Phone}>
+                    <Input
+                      value={form.phone}
+                      onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
+                      placeholder="(11) 3456-7890"
+                      disabled={isLoading}
+                    />
+                  </FieldGroup>
+                </div>
+
+                <div className="mt-4 flex justify-end">
+                  <LoadingButton
+                    onClick={() => void handleSave()}
+                    className="min-w-[120px] gap-2"
+                    disabled={isLoading}
+                    loading={isSaving}
+                    loadingText="Salvando..."
+                  >
+                    {saved ? (
+                      <>
+                        <Check className="h-4 w-4" />
+                        Salvo!
+                      </>
+                    ) : (
+                      'Salvar alterações'
+                    )}
+                  </LoadingButton>
+                </div>
+              </section>
             )}
 
             {/* ═══ TAB: Gestores ═══ */}
@@ -669,7 +669,8 @@ export default function InstitutionPage() {
                 )}
               </section>
             )}
-          </TabContent>
+            </TabContent>
+          </div>
         </div>
       </PageTransition>
     </>

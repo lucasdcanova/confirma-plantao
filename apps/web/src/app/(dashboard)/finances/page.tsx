@@ -1,14 +1,15 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { DollarSign } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { ChevronDown, DollarSign } from 'lucide-react'
 import { Header } from '@/components/layout/header'
-import { PageTransition, StaggerList, StaggerItem } from '@/components/shared/page-transition'
+import { PageTransition } from '@/components/shared/page-transition'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import { getApiClient } from '@/lib/api'
-import { formatCurrency } from '@/lib/utils'
+import { cn, formatCurrency } from '@/lib/utils'
 
 type FinanceRecord = {
   id: string
@@ -111,82 +112,184 @@ export default function FinancesPage() {
   const paid = months.reduce((sum, m) => sum + m.paidCost, 0)
   const variance = months.reduce((sum, m) => sum + m.variance, 0)
 
+  const [expandedMonthId, setExpandedMonthId] = useState<string | null>(null)
+
   return (
     <>
       <Header title="Financeiro" subtitle="Custos de cobertura com contexto assistencial" />
 
       <PageTransition>
-        <div className="space-y-6 p-4 sm:p-6">
-          <section className="card-base p-6">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex flex-col gap-4 p-4 sm:p-6 lg:h-[calc(100dvh-118px)] lg:overflow-hidden">
+          {/* KPIs totais — resumo compacto */}
+          <section className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
+            <SummaryStat label="Projetado" value={projected} loading={isLoading} />
+            <SummaryStat label="Confirmado" value={confirmed} loading={isLoading} />
+            <SummaryStat label="Pago" value={paid} loading={isLoading} />
+            <SummaryStat
+              label="Variação"
+              value={variance}
+              loading={isLoading}
+              tone={variance <= 0 ? 'success' : 'warning'}
+            />
+          </section>
+
+          {/* Lista de meses — accordion */}
+          <section className="card-base flex min-h-0 flex-1 flex-col p-4 sm:p-5">
+            <div className="mb-3 flex shrink-0 items-start justify-between gap-2">
               <div>
-                <h2 className="font-display text-lg font-bold text-foreground">Meses financeiros</h2>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Comparativo de previsão, confirmado, pago e desvio por mês de cobertura.
+                <h2 className="font-display text-foreground text-base font-bold sm:text-lg">
+                  Meses financeiros
+                </h2>
+                <p className="text-muted-foreground text-xs sm:text-sm">
+                  Toque em um mês para ver previsão, confirmado, pago e desvio.
                 </p>
               </div>
-              {!isLoading && months.length > 0 && (
-                <p className="text-xs text-muted-foreground">
-                  Totais: {formatCurrency(projected)} projetado · {formatCurrency(confirmed)} confirmado · {formatCurrency(paid)} pago ·{' '}
-                  <span className={variance <= 0 ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}>
-                    {formatCurrency(variance)} variação
-                  </span>
-                </p>
-              )}
             </div>
 
-            {isLoading ? (
-              <div className="mt-5 space-y-3">
-                <Skeleton className="h-24 w-full" />
-                <Skeleton className="h-24 w-full" />
-              </div>
-            ) : months.length === 0 ? (
-              <div className="mt-8 flex flex-col items-center gap-3 py-8 text-center">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-                  <DollarSign className="h-5 w-5 text-muted-foreground" />
+            <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
+              {isLoading ? (
+                <>
+                  <Skeleton className="h-12 w-full" />
+                  <Skeleton className="h-12 w-full" />
+                  <Skeleton className="h-12 w-full" />
+                </>
+              ) : months.length === 0 ? (
+                <div className="flex flex-col items-center gap-2 py-8 text-center">
+                  <div className="bg-muted flex h-10 w-10 items-center justify-center rounded-full">
+                    <DollarSign className="text-muted-foreground h-4 w-4" />
+                  </div>
+                  <p className="text-foreground text-sm font-medium">
+                    Nenhum registro financeiro ainda
+                  </p>
+                  <p className="text-muted-foreground max-w-xs text-xs">
+                    Os dados aparecem conforme escalas são publicadas e plantões confirmados.
+                  </p>
                 </div>
-                <p className="text-sm font-medium text-foreground">Nenhum registro financeiro ainda</p>
-                <p className="max-w-xs text-xs text-muted-foreground">
-                  Os dados financeiros aparecem aqui conforme as escalas são publicadas e os plantões confirmados.
-                </p>
-              </div>
-            ) : (
-              <StaggerList className="mt-5 space-y-3">
-                {months.map((month) => (
-                  <StaggerItem key={month.id}>
-                    <article className="rounded-xl bg-background p-4 shadow-sm md:p-5">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <h3 className="font-medium text-foreground">{month.month}</h3>
-                        <Badge className={statusClassName[month.status] ?? ''}>{month.status}</Badge>
-                      </div>
-                      <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
-                        <div>
-                          <p className="text-xs uppercase tracking-wide text-muted-foreground">Projetado</p>
-                          <p className="mt-1 text-foreground">{formatCurrency(month.projectedCost)}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs uppercase tracking-wide text-muted-foreground">Confirmado</p>
-                          <p className="mt-1 text-foreground">{formatCurrency(month.confirmedCost)}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs uppercase tracking-wide text-muted-foreground">Pago</p>
-                          <p className="mt-1 text-foreground">{formatCurrency(month.paidCost)}</p>
-                        </div>
-                        <div>
-                          <p className="text-xs uppercase tracking-wide text-muted-foreground">Variação</p>
-                          <p className={`mt-1 ${month.variance <= 0 ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
-                            {formatCurrency(month.variance)}
+              ) : (
+                months.map((month) => {
+                  const isExpanded = expandedMonthId === month.id
+                  return (
+                    <article
+                      key={month.id}
+                      className="bg-background/60 overflow-hidden rounded-xl shadow-sm"
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setExpandedMonthId((prev) => (prev === month.id ? null : month.id))
+                        }
+                        className="hover:bg-accent/30 flex w-full items-center gap-3 px-3 py-2.5 text-left transition-colors"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="text-foreground truncate text-sm font-medium capitalize">
+                              {month.month}
+                            </p>
+                            <Badge className={statusClassName[month.status]}>{month.status}</Badge>
+                          </div>
+                          <p className="text-muted-foreground mt-0.5 text-[11px]">
+                            Pago: {formatCurrency(month.paidCost)} ·{' '}
+                            <span
+                              className={
+                                month.variance <= 0
+                                  ? 'text-green-600 dark:text-green-400'
+                                  : 'text-amber-600 dark:text-amber-400'
+                              }
+                            >
+                              {formatCurrency(month.variance)} variação
+                            </span>
                           </p>
                         </div>
-                      </div>
+                        <ChevronDown
+                          className={cn(
+                            'text-muted-foreground h-4 w-4 shrink-0 transition-transform',
+                            isExpanded && 'rotate-180',
+                          )}
+                        />
+                      </button>
+
+                      <AnimatePresence>
+                        {isExpanded && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="overflow-hidden"
+                          >
+                            <div className="border-border/40 grid grid-cols-2 gap-3 border-t px-3 py-3 text-sm sm:grid-cols-4">
+                              <DetailCell label="Projetado" value={formatCurrency(month.projectedCost)} />
+                              <DetailCell label="Confirmado" value={formatCurrency(month.confirmedCost)} />
+                              <DetailCell label="Pago" value={formatCurrency(month.paidCost)} />
+                              <DetailCell
+                                label="Variação"
+                                value={formatCurrency(month.variance)}
+                                tone={month.variance <= 0 ? 'success' : 'warning'}
+                              />
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </article>
-                  </StaggerItem>
-                ))}
-              </StaggerList>
-            )}
+                  )
+                })
+              )}
+            </div>
           </section>
         </div>
       </PageTransition>
     </>
+  )
+}
+
+function SummaryStat({
+  label,
+  value,
+  loading,
+  tone,
+}: {
+  label: string
+  value: number
+  loading: boolean
+  tone?: 'success' | 'warning'
+}) {
+  const toneClass =
+    tone === 'success'
+      ? 'text-green-600 dark:text-green-400'
+      : tone === 'warning'
+        ? 'text-amber-600 dark:text-amber-400'
+        : 'text-foreground'
+
+  return (
+    <div className="card-base px-3 py-2.5 sm:px-4 sm:py-3">
+      <p className="text-muted-foreground text-[10px] uppercase tracking-wide">{label}</p>
+      <p className={cn('font-display mt-1 text-sm font-bold sm:text-base', toneClass)}>
+        {loading ? '—' : formatCurrency(value)}
+      </p>
+    </div>
+  )
+}
+
+function DetailCell({
+  label,
+  value,
+  tone,
+}: {
+  label: string
+  value: string
+  tone?: 'success' | 'warning'
+}) {
+  const toneClass =
+    tone === 'success'
+      ? 'text-green-600 dark:text-green-400'
+      : tone === 'warning'
+        ? 'text-amber-600 dark:text-amber-400'
+        : 'text-foreground'
+
+  return (
+    <div>
+      <p className="text-muted-foreground text-[10px] uppercase tracking-wide">{label}</p>
+      <p className={cn('mt-0.5 text-sm font-semibold', toneClass)}>{value}</p>
+    </div>
   )
 }
