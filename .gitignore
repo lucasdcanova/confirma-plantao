@@ -50,6 +50,10 @@ coverage
 .AppleDouble
 .LSOverride
 
+# next-pwa duplicate artifacts (macOS name conflicts)
+apps/web/public/sw [0-9]*.js
+apps/web/public/workbox-* [0-9]*.js
+
 # Local AI tooling
 .agent/
 .augment/
