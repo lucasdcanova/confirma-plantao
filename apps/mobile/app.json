@@ -19,9 +19,6 @@
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "UIBackgroundModes": [
-          "remote-notification"
-        ],
         "NSFaceIDUsageDescription": "Use Face ID para autenticar no CONFIRMA PLANTÃO"
       }
     },
@@ -46,16 +43,6 @@
     },
     "plugins": [
       "expo-router",
-      [
-        "expo-notifications",
-        {
-          "icon": "./assets/brand/notification-icon.png",
-          "color": "#4ECDC4",
-          "sounds": []
-        }
-      ],
-      "expo-font",
-      "expo-local-authentication",
       [
         "expo-splash-screen",
         {
