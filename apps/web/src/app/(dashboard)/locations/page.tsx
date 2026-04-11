@@ -435,7 +435,7 @@ export default function LocationsPage() {
       />
 
       <PageTransition>
-        <div className="flex flex-col gap-4 p-4 sm:p-6 lg:h-[calc(100dvh-118px)] lg:overflow-hidden">
+        <div className="flex h-[calc(100dvh-190px)] flex-col gap-4 overflow-hidden p-4 sm:p-6 lg:h-[calc(100dvh-118px)]">
           <section className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
             {[
               {

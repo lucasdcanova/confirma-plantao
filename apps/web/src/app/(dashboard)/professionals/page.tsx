@@ -455,7 +455,7 @@ export default function ProfessionalsPage() {
       <Header title="Equipe Médica" subtitle="Adicione, remova e acompanhe os profissionais da escala" />
 
       <PageTransition>
-        <div className="flex flex-col gap-4 p-4 sm:p-6 lg:h-[calc(100dvh-118px)] lg:overflow-hidden">
+        <div className="flex h-[calc(100dvh-190px)] flex-col gap-4 overflow-hidden p-4 sm:p-6 lg:h-[calc(100dvh-118px)]">
           {/* Stats compactos */}
           <section className="grid shrink-0 grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
             {[
@@ -480,8 +480,8 @@ export default function ProfessionalsPage() {
             />
           </div>
 
-          <div className="min-h-0 flex-1">
-            <TabContent activeTab={activeTab} className="h-full">
+          <div className="min-h-0 flex-1 overflow-hidden">
+            <TabContent activeTab={activeTab} className="h-full overflow-hidden">
               {activeTab === 'equipe' && (
                 <div className="flex h-full flex-col gap-3">
                   {/* Toolbar */}
