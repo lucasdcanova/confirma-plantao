@@ -5,19 +5,15 @@ import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { getApiClient } from '@/lib/api'
 
 type AvailableShift = {
   id: string
   specialty?: string | null
   requiredCount: number
-  _count: {
-    confirmations: number
-  }
-  location: {
-    id: string
-    name: string
-  }
+  _count: { confirmations: number }
+  location: { id: string; name: string }
 }
 
 const criticalityClass = {
@@ -27,9 +23,9 @@ const criticalityClass = {
 }
 
 function resolvePriority(openShifts: number) {
-  if (openShifts >= 6) return { value: 3 as const, label: 'Prioridade alta' }
-  if (openShifts >= 3) return { value: 2 as const, label: 'Prioridade média' }
-  return { value: 1 as const, label: 'Prioridade estável' }
+  if (openShifts >= 6) return { value: 3 as const, label: 'Alta' }
+  if (openShifts >= 3) return { value: 2 as const, label: 'Média' }
+  return { value: 1 as const, label: 'Estável' }
 }
 
 export default function DoctorSectorsPage() {
@@ -44,12 +40,7 @@ export default function DoctorSectorsPage() {
   const sectors = useMemo(() => {
     const grouped = new Map<
       string,
-      {
-        id: string
-        name: string
-        openShifts: number
-        skills: string[]
-      }
+      { id: string; name: string; openShifts: number; skills: string[] }
     >()
 
     availableShifts.forEach((shift) => {
@@ -61,7 +52,10 @@ export default function DoctorSectorsPage() {
         skills: [],
       }
 
-      const slotsLeft = Math.max(0, (shift.requiredCount ?? 0) - (shift._count?.confirmations ?? 0))
+      const slotsLeft = Math.max(
+        0,
+        (shift.requiredCount ?? 0) - (shift._count?.confirmations ?? 0),
+      )
       current.openShifts += slotsLeft
 
       if (shift.specialty && !current.skills.includes(shift.specialty)) {
@@ -75,75 +69,78 @@ export default function DoctorSectorsPage() {
   }, [availableShifts])
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-2xl border border-border bg-card p-6 shadow-card">
-        <h2 className="font-display text-xl font-bold text-foreground">Setores disponíveis no hospital</h2>
-        <p className="text-sm text-muted-foreground">
-          Visualize setores com plantões abertos e acesse rapidamente as vagas por especialidade.
+    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-48px)] lg:overflow-hidden">
+      <div className="shrink-0">
+        <h2 className="font-display text-base font-bold text-foreground sm:text-lg">
+          Setores disponíveis
+        </h2>
+        <p className="text-xs text-muted-foreground">
+          Visualize setores com vagas abertas e acesse por especialidade.
         </p>
-      </section>
+      </div>
 
-      {isLoading ? (
-        <section className="rounded-2xl border border-border bg-card p-10 text-center text-sm text-muted-foreground">
-          Carregando setores...
-        </section>
-      ) : sectors.length > 0 ? (
-        <section className="grid gap-4 lg:grid-cols-2">
-          {sectors.map((sector) => {
-            const priority = resolvePriority(sector.openShifts)
-            return (
-              <article key={sector.id} className="rounded-2xl border border-border bg-card p-6 shadow-card">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="font-display text-lg font-bold text-foreground">{sector.name}</h3>
-                    <p className="text-sm text-muted-foreground">Unidade assistencial</p>
+      <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+        {isLoading ? (
+          <div className="grid gap-2 lg:grid-cols-2">
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+            <Skeleton className="h-24 w-full rounded-xl" />
+          </div>
+        ) : sectors.length > 0 ? (
+          <div className="grid gap-2 lg:grid-cols-2">
+            {sectors.map((sector) => {
+              const priority = resolvePriority(sector.openShifts)
+              return (
+                <article key={sector.id} className="card-base p-3 sm:p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="truncate text-sm font-bold text-foreground">
+                        {sector.name}
+                      </h3>
+                      <p className="mt-1 text-[11px] text-muted-foreground">
+                        {sector.openShifts} vaga{sector.openShifts !== 1 ? 's' : ''} em aberto
+                      </p>
+                    </div>
+                    <Badge className={`shrink-0 text-[10px] ${criticalityClass[priority.value]}`}>
+                      {priority.label}
+                    </Badge>
                   </div>
-                  <Badge className={criticalityClass[priority.value]}>{priority.label}</Badge>
-                </div>
 
-                <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                  <div>
-                    <p className="text-xs uppercase tracking-wide text-muted-foreground">Plantões em aberto</p>
-                    <p className="mt-1 text-foreground">{sector.openShifts}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs uppercase tracking-wide text-muted-foreground">Status</p>
-                    <p className="mt-1 text-foreground">{priority.label}</p>
-                  </div>
-                </div>
-
-                <div className="mt-4">
-                  <p className="text-xs uppercase tracking-wide text-muted-foreground">Perfis aceitos</p>
-                  <div className="mt-2 flex flex-wrap gap-2">
-                    {sector.skills.length > 0 ? (
-                      sector.skills.map((skill) => (
+                  {sector.skills.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {sector.skills.map((skill) => (
                         <span
                           key={skill}
-                          className="rounded-full border border-border bg-background px-3 py-1 text-xs text-foreground"
+                          className="rounded-full border border-border bg-background px-2 py-0.5 text-[10px] text-muted-foreground"
                         >
                           {skill}
                         </span>
-                      ))
-                    ) : (
-                      <span className="text-xs text-muted-foreground">Sem especialidade definida.</span>
-                    )}
-                  </div>
-                </div>
+                      ))}
+                    </div>
+                  )}
 
-                <div className="mt-5">
-                  <Button asChild className="bg-brand-600 text-white shadow-brand hover:bg-brand-700">
-                    <Link href={`/doctor/available?sector=${sector.id}`}>Ver plantões deste setor</Link>
-                  </Button>
-                </div>
-              </article>
-            )
-          })}
-        </section>
-      ) : (
-        <section className="rounded-2xl border border-dashed border-border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
-          Não há setores com plantões disponíveis neste momento.
-        </section>
-      )}
+                  <div className="mt-3">
+                    <Button
+                      asChild
+                      size="sm"
+                      className="bg-brand-600 text-white hover:bg-brand-700 h-7 text-xs"
+                    >
+                      <Link href={`/doctor/available?sector=${sector.id}`}>
+                        Ver plantões
+                      </Link>
+                    </Button>
+                  </div>
+                </article>
+              )
+            })}
+          </div>
+        ) : (
+          <div className="card-base border-dashed p-8 text-center text-sm text-muted-foreground">
+            Não há setores com plantões disponíveis neste momento.
+          </div>
+        )}
+      </div>
     </div>
   )
 }
