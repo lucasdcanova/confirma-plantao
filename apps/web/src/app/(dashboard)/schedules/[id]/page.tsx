@@ -1025,13 +1025,13 @@ export default function ScheduleDetailsPage() {
     <>
       <Header title={formTitle} subtitle={detailsSubtitle} />
 
-      <div className="space-y-4 p-6">
-        {/* Top bar: back + delete */}
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3">
+      <div className="flex flex-col gap-3 p-4 sm:p-6 lg:h-[calc(100dvh-118px)] lg:overflow-hidden">
+        {/* Top bar: back + delete + tabs */}
+        <div className="mx-auto flex w-full max-w-6xl shrink-0 items-center justify-between gap-3">
           <Button asChild variant="ghost" className="w-fit gap-2">
             <Link href="/schedules">
               <ArrowLeft className="h-4 w-4" />
-              Voltar para meses
+              Voltar
             </Link>
           </Button>
 
@@ -1043,8 +1043,7 @@ export default function ScheduleDetailsPage() {
           )}
         </div>
 
-        {/* Tabs navigation */}
-        <div className="mx-auto w-full max-w-6xl">
+        <div className="mx-auto w-full max-w-6xl shrink-0">
           <div className="border-border flex gap-1 overflow-x-auto rounded-xl border bg-slate-50/80 p-1 dark:bg-slate-900/50">
             {TABS.map((tab) => {
               const Icon = tab.icon
@@ -1069,9 +1068,9 @@ export default function ScheduleDetailsPage() {
           </div>
         </div>
 
-        {/* Feedback messages (always visible) */}
+        {/* Feedback messages */}
         {(errorMessage || successMessage) && (
-          <div className="mx-auto w-full max-w-6xl space-y-2">
+          <div className="mx-auto w-full max-w-6xl shrink-0 space-y-2">
             {errorMessage && (
               <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -1086,7 +1085,7 @@ export default function ScheduleDetailsPage() {
           </div>
         )}
 
-        <div className="mx-auto w-full max-w-6xl">
+        <div className="mx-auto min-h-0 w-full max-w-6xl flex-1 overflow-y-auto pr-1">
           <div className="min-w-0">
             {/* ═══ TAB: Alocação ═══ */}
             {activeTab === 'allocation' && !isCreateMode && schedule && (

@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Skeleton } from '@/components/ui/skeleton'
 import { getApiClient } from '@/lib/api'
 import { formatCurrency, formatDate } from '@/lib/utils'
 
@@ -19,17 +20,9 @@ type AvailableShift = {
   specialty?: string | null
   valuePerShift: string | number
   requiredCount: number
-  location: {
-    id: string
-    name: string
-  }
-  schedule: {
-    id: string
-    title: string
-  }
-  _count: {
-    confirmations: number
-  }
+  location: { id: string; name: string }
+  schedule: { id: string; title: string }
+  _count: { confirmations: number }
 }
 
 function toNumber(value: number | string) {
@@ -54,10 +47,7 @@ export default function DoctorAvailableShiftsPage() {
 
   const sectors = useMemo(() => {
     const byId = new Map<string, string>()
-    availableShifts.forEach((shift) => {
-      byId.set(shift.location.id, shift.location.name)
-    })
-
+    availableShifts.forEach((s) => byId.set(s.location.id, s.location.name))
     return Array.from(byId.entries()).map(([id, name]) => ({ id, name }))
   }, [availableShifts])
 
@@ -87,49 +77,49 @@ export default function DoctorAvailableShiftsPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <section className="border-border bg-card shadow-card rounded-2xl border p-5">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+    <div className="flex flex-col gap-3 lg:h-[calc(100dvh-48px)] lg:overflow-hidden">
+      {/* Filtros — sempre visíveis */}
+      <section className="card-base shrink-0 space-y-3 p-3 sm:p-4">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="font-display text-foreground text-xl font-bold">Plantões disponíveis</h2>
-            <p className="text-muted-foreground text-sm">
-              Veja os plantões abertos e confirme cobertura com um clique.
+            <h2 className="font-display text-base font-bold text-foreground">
+              Plantões disponíveis
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Confirme cobertura com um clique.
             </p>
           </div>
-
-          <div className="flex w-full flex-col gap-2 sm:flex-row lg:w-auto">
-            <div className="relative">
-              <Filter className="text-muted-foreground pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2" />
-              <Input
-                placeholder="Buscar setor, escala ou especialidade"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                className="pl-9 sm:w-80"
-              />
-            </div>
+          <div className="relative">
+            <Filter className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              placeholder="Buscar setor, escala..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-9 pl-9 text-sm sm:w-64"
+            />
           </div>
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
           <button
             type="button"
             onClick={() => setSectorFilter('all')}
-            className={`rounded-full border px-3 py-1 text-xs font-medium ${
+            className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
               sectorFilter === 'all'
-                ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-800 dark:bg-brand-900/30 dark:text-brand-300'
+                ? 'border-brand-300 bg-brand-50 text-brand-700'
                 : 'border-border bg-background text-muted-foreground'
             }`}
           >
-            Todos os setores
+            Todos ({availableShifts.length})
           </button>
           {sectors.map((sector) => (
             <button
               type="button"
               key={sector.id}
               onClick={() => setSectorFilter(sector.id)}
-              className={`rounded-full border px-3 py-1 text-xs font-medium ${
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-medium transition-colors ${
                 sectorFilter === sector.id
-                  ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-800 dark:bg-brand-900/30 dark:text-brand-300'
+                  ? 'border-brand-300 bg-brand-50 text-brand-700'
                   : 'border-border bg-background text-muted-foreground'
               }`}
             >
@@ -139,60 +129,62 @@ export default function DoctorAvailableShiftsPage() {
         </div>
       </section>
 
-      <section className="space-y-3">
+      {/* Lista de plantões — scroll interno */}
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
         {isLoading ? (
-          <div className="border-border bg-card text-muted-foreground rounded-2xl border p-10 text-center text-sm">
-            Carregando plantões disponíveis...
-          </div>
+          <>
+            <Skeleton className="h-20 w-full rounded-xl" />
+            <Skeleton className="h-20 w-full rounded-xl" />
+            <Skeleton className="h-20 w-full rounded-xl" />
+          </>
         ) : filteredShifts.length > 0 ? (
           filteredShifts.map((shift) => {
-            const confirmedCount = shift._count?.confirmations ?? 0
-            const slotsLeft = Math.max(0, (shift.requiredCount ?? 0) - confirmedCount)
+            const slotsLeft = Math.max(0, (shift.requiredCount ?? 0) - (shift._count?.confirmations ?? 0))
             const value = toNumber(shift.valuePerShift)
-
             return (
-              <article key={shift.id} className="border-border bg-card shadow-card rounded-2xl border p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h3 className="font-display text-foreground text-lg font-semibold">{shift.location.name}</h3>
-                    <p className="text-muted-foreground text-sm">{shift.specialty ?? 'Especialidade não informada'}</p>
-                    <p className="text-muted-foreground mt-1 text-xs">Escala: {shift.schedule.title}</p>
+              <article key={shift.id} className="card-base p-3 sm:p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <h3 className="truncate text-sm font-semibold text-foreground">
+                        {shift.location.name}
+                      </h3>
+                      <Badge className="border-brand-200 bg-brand-50 text-brand-700 shrink-0 text-[10px]">
+                        {slotsLeft} vaga{slotsLeft !== 1 ? 's' : ''}
+                      </Badge>
+                    </div>
+                    <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[11px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        <CalendarDays className="h-3 w-3 text-brand-500" />
+                        {formatDate(shift.date)} · {shift.startTime} - {shift.endTime}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="h-3 w-3 text-brand-500" />
+                        {shift.specialty ?? 'Geral'}
+                      </span>
+                      <span className="font-semibold text-foreground">
+                        {formatCurrency(value)}
+                      </span>
+                    </div>
                   </div>
-                  <Badge className="border-brand-200 bg-brand-50 text-brand-700 dark:border-brand-900 dark:bg-brand-900/30 dark:text-brand-300 border">
-                    {slotsLeft} vaga{slotsLeft !== 1 ? 's' : ''}
-                  </Badge>
-                </div>
-
-                <div className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
-                  <p className="text-muted-foreground flex items-center gap-2">
-                    <CalendarDays className="text-brand-500 h-4 w-4" />
-                    {formatDate(shift.date)} · {shift.startTime} - {shift.endTime}
-                  </p>
-                  <p className="text-muted-foreground flex items-center gap-2">
-                    <MapPin className="text-brand-500 h-4 w-4" />
-                    {shift.location.name}
-                  </p>
-                  <p className="text-foreground">{formatCurrency(value)}</p>
-                </div>
-
-                <div className="mt-4 flex flex-wrap gap-2">
                   <Button
-                    className="bg-brand-600 shadow-brand hover:bg-brand-700 text-white"
+                    size="sm"
+                    className="bg-brand-600 text-white hover:bg-brand-700 shrink-0"
                     onClick={() => void handleClaimShift(shift.id)}
                     disabled={slotsLeft <= 0}
                   >
-                    Confirmar plantão
+                    Confirmar
                   </Button>
                 </div>
               </article>
             )
           })
         ) : (
-          <div className="border-border bg-card text-muted-foreground rounded-2xl border border-dashed p-10 text-center text-sm">
+          <div className="card-base border-dashed p-8 text-center text-sm text-muted-foreground">
             Nenhum plantão disponível para os filtros aplicados.
           </div>
         )}
-      </section>
+      </div>
     </div>
   )
 }

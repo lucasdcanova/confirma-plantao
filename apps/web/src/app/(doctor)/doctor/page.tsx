@@ -1,11 +1,20 @@
 'use client'
 
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useQuery } from '@tanstack/react-query'
-import { CalendarDays, Clock3, Repeat2, TrendingUp } from 'lucide-react'
+import {
+  CalendarDays,
+  CalendarPlus2,
+  ChevronRight,
+  Clock3,
+  Repeat2,
+  TrendingUp,
+} from 'lucide-react'
+import { AnimatedTabs, TabContent } from '@/components/ui/animated-tabs'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Skeleton } from '@/components/ui/skeleton'
 import { getApiClient } from '@/lib/api'
 import { formatCurrency, formatDate } from '@/lib/utils'
 
@@ -44,7 +53,14 @@ function toNumber(value: number | string) {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
+const OVERVIEW_TABS = [
+  { id: 'agenda', label: 'Agenda', icon: CalendarDays },
+  { id: 'acoes', label: 'Ações rápidas', icon: TrendingUp },
+] as const
+
 export default function DoctorOverviewPage() {
+  const [activeTab, setActiveTab] = useState<string>('agenda')
+
   const { data: availableShifts = [], isLoading: loadingAvailable } = useQuery({
     queryKey: ['doctor-available-shifts'],
     queryFn: async () => {
@@ -57,7 +73,9 @@ export default function DoctorOverviewPage() {
     queryKey: ['doctor-my-confirmations'],
     queryFn: async () => {
       const api = getApiClient()
-      const response = await api.get('confirmations/mine', { searchParams: { limit: 200 } }).json<{ data: Confirmation[] }>()
+      const response = await api
+        .get('confirmations/mine', { searchParams: { limit: 200 } })
+        .json<{ data: Confirmation[] }>()
       return response.data
     },
   })
@@ -87,7 +105,7 @@ export default function DoctorOverviewPage() {
           new Date(`${a.shift.date.slice(0, 10)}T${a.shift.startTime}:00`).getTime() -
           new Date(`${b.shift.date.slice(0, 10)}T${b.shift.startTime}:00`).getTime(),
       )
-      .slice(0, 3)
+      .slice(0, 5)
   }, [acceptedConfirmations])
 
   const monthProjection = useMemo(() => {
@@ -103,97 +121,164 @@ export default function DoctorOverviewPage() {
   }, [acceptedConfirmations])
 
   return (
-    <div className="space-y-6">
-      <section className="border-brand-200/50 from-brand-50/95 via-card to-brand-100/45 shadow-brand rounded-2xl border bg-gradient-to-br p-5 sm:p-6">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-          <article className="rounded-xl border border-border bg-background p-4">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Confirmações ativas</p>
-            <p className="mt-2 text-2xl font-bold text-foreground">{loadingMine ? '—' : acceptedConfirmations.length}</p>
-          </article>
-          <article className="rounded-xl border border-border bg-background p-4">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Plantões disponíveis</p>
-            <p className="mt-2 text-2xl font-bold text-foreground">{loadingAvailable ? '—' : availableShifts.length}</p>
-          </article>
-          <article className="rounded-xl border border-border bg-background p-4">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">Projeção do mês</p>
-            <p className="mt-2 text-2xl font-bold text-foreground">{formatCurrency(monthProjection)}</p>
-          </article>
-          <article className="rounded-xl border border-border bg-background p-4">
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">A receber</p>
-            <p className="mt-2 text-2xl font-bold text-foreground">
-              {financeSummary ? formatCurrency(financeSummary.pending) : '—'}
+    <div className="flex flex-col gap-4 lg:h-[calc(100dvh-48px)] lg:overflow-hidden">
+      {/* KPIs compactos */}
+      <section className="border-brand-200/50 from-brand-50/95 via-card to-brand-100/45 shadow-brand grid shrink-0 grid-cols-2 gap-2 rounded-2xl border bg-gradient-to-br p-3 sm:grid-cols-4 sm:gap-3 sm:p-4">
+        {[
+          { label: 'Confirmações', value: loadingMine ? '—' : acceptedConfirmations.length },
+          { label: 'Disponíveis', value: loadingAvailable ? '—' : availableShifts.length },
+          { label: 'Projeção mês', value: formatCurrency(monthProjection) },
+          { label: 'A receber', value: financeSummary ? formatCurrency(financeSummary.pending) : '—' },
+        ].map((kpi) => (
+          <article key={kpi.label} className="bg-background rounded-xl border border-border px-3 py-2.5">
+            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+              {kpi.label}
+            </p>
+            <p className="font-display mt-1 text-lg font-bold text-foreground sm:text-xl">
+              {kpi.value}
             </p>
           </article>
-        </div>
+        ))}
       </section>
 
-      <section className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
-        <article className="rounded-2xl border border-border bg-card p-5 shadow-card">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-display text-lg font-bold text-foreground">Próximos plantões</h2>
-            <Badge variant="outline" className="text-[11px]">Agenda</Badge>
-          </div>
+      {/* Card compartimentado com abas */}
+      <section className="card-base flex min-h-0 flex-1 flex-col p-4 sm:p-5">
+        <div className="shrink-0">
+          <AnimatedTabs
+            tabs={[...OVERVIEW_TABS]}
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            layoutId="doctor-overview-tab"
+          />
+        </div>
 
-          {upcomingShifts.length > 0 ? (
-            <div className="space-y-2">
-              {upcomingShifts.map((item) => (
-                <article key={item.id} className="rounded-xl border border-border bg-background p-3">
-                  <p className="text-sm font-medium text-foreground">
-                    {item.shift.location?.name ?? 'Setor não informado'}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    {formatDate(item.shift.date)} · {item.shift.startTime} - {item.shift.endTime}
-                  </p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    Valor {formatCurrency(toNumber(item.shift.valuePerShift))}
-                  </p>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="rounded-xl border border-dashed border-border bg-background px-3 py-5 text-sm text-muted-foreground">
-              Sem próximos plantões confirmados.
-            </div>
-          )}
+        <div className="mt-4 min-h-0 flex-1 overflow-y-auto pr-1">
+          <TabContent activeTab={activeTab}>
+            {activeTab === 'agenda' && (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="font-display text-base font-bold text-foreground">
+                    Próximos plantões
+                  </h2>
+                  <Button asChild variant="outline" size="sm" className="gap-1.5">
+                    <Link href="/doctor/calendar">
+                      Calendário
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </Button>
+                </div>
 
-          <div className="mt-4">
-            <Button asChild variant="outline" size="sm">
-              <Link href="/doctor/calendar">Ver calendário completo</Link>
-            </Button>
-          </div>
-        </article>
+                {loadingMine ? (
+                  <div className="space-y-2">
+                    <Skeleton className="h-16 w-full" />
+                    <Skeleton className="h-16 w-full" />
+                  </div>
+                ) : upcomingShifts.length > 0 ? (
+                  <div className="space-y-2">
+                    {upcomingShifts.map((item) => (
+                      <article
+                        key={item.id}
+                        className="bg-background/60 flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 shadow-sm"
+                      >
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-foreground">
+                            {item.shift.location?.name ?? 'Setor não informado'}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">
+                            {formatDate(item.shift.date)} · {item.shift.startTime} -{' '}
+                            {item.shift.endTime}
+                          </p>
+                        </div>
+                        <Badge className="border-green-200 bg-green-50 text-green-700 shrink-0">
+                          {formatCurrency(toNumber(item.shift.valuePerShift))}
+                        </Badge>
+                      </article>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="bg-background/60 rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
+                    Sem próximos plantões confirmados.
+                  </div>
+                )}
+              </div>
+            )}
 
-        <article className="rounded-2xl border border-border bg-card p-5 shadow-card">
-          <h2 className="font-display text-lg font-bold text-foreground">Atalhos</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Acesse rapidamente os fluxos principais.</p>
+            {activeTab === 'acoes' && (
+              <div className="space-y-3">
+                <h2 className="font-display text-base font-bold text-foreground">
+                  Ações rápidas
+                </h2>
+                <p className="text-xs text-muted-foreground">
+                  Acesse rapidamente os fluxos principais.
+                </p>
 
-          <div className="mt-4 space-y-2">
-            <Button asChild className="w-full justify-start gap-2 bg-brand-600 text-white hover:bg-brand-700">
-              <Link href="/doctor/available">
-                <TrendingUp className="h-4 w-4" />
-                Confirmar plantões disponíveis
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="w-full justify-start gap-2">
-              <Link href="/doctor/history">
-                <Clock3 className="h-4 w-4" />
-                Ver histórico de plantões
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="w-full justify-start gap-2">
-              <Link href="/doctor/sectors">
-                <CalendarDays className="h-4 w-4" />
-                Explorar setores
-              </Link>
-            </Button>
-            <Button asChild variant="outline" className="w-full justify-start gap-2">
-              <Link href="/doctor/swaps">
-                <Repeat2 className="h-4 w-4" />
-                Trocas (em implantação)
-              </Link>
-            </Button>
-          </div>
-        </article>
+                <div className="space-y-2">
+                  <Link
+                    href="/doctor/available"
+                    className="card-base card-hover flex items-center gap-3 p-3.5"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-50 dark:bg-brand-900/20">
+                      <CalendarPlus2 className="h-4 w-4 text-brand-700 dark:text-brand-300" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-foreground">Confirmar plantões</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {loadingAvailable ? '—' : availableShifts.length} vagas disponíveis
+                      </p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </Link>
+
+                  <Link
+                    href="/doctor/history"
+                    className="card-base card-hover flex items-center gap-3 p-3.5"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-green-50 dark:bg-green-900/20">
+                      <Clock3 className="h-4 w-4 text-green-700 dark:text-green-300" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-foreground">Histórico</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Plantões concluídos e cancelados
+                      </p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </Link>
+
+                  <Link
+                    href="/doctor/sectors"
+                    className="card-base card-hover flex items-center gap-3 p-3.5"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 dark:bg-amber-900/20">
+                      <CalendarDays className="h-4 w-4 text-amber-700 dark:text-amber-300" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-foreground">Explorar setores</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Visualize setores e vagas por setor
+                      </p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </Link>
+
+                  <Link
+                    href="/doctor/swaps"
+                    className="card-base card-hover flex items-center gap-3 p-3.5"
+                  >
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted">
+                      <Repeat2 className="h-4 w-4 text-muted-foreground" />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-foreground">Trocas</p>
+                      <p className="text-[11px] text-muted-foreground">Em implantação</p>
+                    </div>
+                    <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  </Link>
+                </div>
+              </div>
+            )}
+          </TabContent>
+        </div>
       </section>
     </div>
   )
