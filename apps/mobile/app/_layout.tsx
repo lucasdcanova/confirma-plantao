@@ -3,7 +3,6 @@ import { Text, View } from 'react-native'
 import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import * as SplashScreen from 'expo-splash-screen'
-import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
 
 void SplashScreen.preventAutoHideAsync().catch(() => {
@@ -31,11 +30,9 @@ export default function RootLayout() {
   }, [])
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-      <SafeAreaProvider>
-        <Stack screenOptions={{ headerShown: false }} />
-        <StatusBar style="dark" backgroundColor="#ffffff" translucent={false} />
-      </SafeAreaProvider>
-    </GestureHandlerRootView>
+    <SafeAreaProvider>
+      <Stack screenOptions={{ headerShown: false }} />
+      <StatusBar style="dark" backgroundColor="#ffffff" translucent={false} />
+    </SafeAreaProvider>
   )
 }
