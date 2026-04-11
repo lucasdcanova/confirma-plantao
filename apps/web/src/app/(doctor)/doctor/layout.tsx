@@ -16,6 +16,7 @@ import {
 import { RouteTransition } from '@/components/layout/route-transition'
 import { StatusBarSync } from '@/components/layout/status-bar-sync'
 import { cn, getInitials } from '@/lib/utils'
+import { usePreloadDoctorData } from '@/hooks/use-preload-doctor'
 import { useAuthStore } from '@/store/auth.store'
 import { useUIStore } from '@/store/ui.store'
 
@@ -34,6 +35,8 @@ export default function DoctorLayout({ children }: { children: React.ReactNode }
   const { isAuthenticated, user, logout } = useAuthStore()
   const sidebarCollapsed = useUIStore((state) => state.sidebarCollapsed)
   const [logoAnimating, setLogoAnimating] = useState(false)
+
+  usePreloadDoctorData()
 
   useEffect(() => {
     if (!isAuthenticated || !user) {

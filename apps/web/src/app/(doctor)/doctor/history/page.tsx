@@ -62,7 +62,7 @@ export default function DoctorHistoryPage() {
     queryFn: async () => {
       const api = getApiClient()
       const response = await api
-        .get('confirmations/mine', { searchParams: { limit: 200 } })
+        .get('confirmations/mine', { searchParams: { limit: 250 } })
         .json<{ data: ConfirmationRow[] }>()
       return response.data
     },

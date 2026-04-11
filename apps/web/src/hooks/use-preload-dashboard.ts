@@ -31,6 +31,7 @@ import { useSchedulesStore } from '@/store/schedules.store'
 // How long the prefetched TanStack Query data stays "fresh" (won't refetch).
 const STATS_STALE_MS = 5 * 60 * 1000 // 5 min
 const NOTIFICATIONS_STALE_MS = 2 * 60 * 1000 // 2 min
+const REPORTS_STALE_MS = 5 * 60 * 1000 // 5 min
 
 export function usePreloadDashboardData() {
   const { isAuthenticated, accessToken } = useAuthStore()
@@ -98,6 +99,41 @@ export function usePreloadDashboardData() {
         queryFn: () =>
           api
             .get('notifications', { searchParams: { limit: 8 } })
+            .json<{ data: unknown[] }>()
+            .then((r) => r.data),
+      }),
+
+      // ── Reports (TanStack Query cache) ─────────────────────��───────────
+      queryClient.prefetchQuery({
+        queryKey: ['reports-occupancy'],
+        staleTime: REPORTS_STALE_MS,
+        queryFn: () => api.get('reports/occupancy').json(),
+      }),
+      queryClient.prefetchQuery({
+        queryKey: ['reports-hours'],
+        staleTime: REPORTS_STALE_MS,
+        queryFn: () => api.get('reports/hours').json(),
+      }),
+      queryClient.prefetchQuery({
+        queryKey: ['reports-costs'],
+        staleTime: REPORTS_STALE_MS,
+        queryFn: () => api.get('reports/costs').json(),
+      }),
+
+      // ── Finances (TanStack Query cache) ─────────────────────────────────
+      queryClient.prefetchQuery({
+        queryKey: ['finances-records'],
+        staleTime: REPORTS_STALE_MS,
+        queryFn: () => api.get('finances').json(),
+      }),
+
+      // ── Institution/org info (TanStack Query cache) ────────────────────��
+      queryClient.prefetchQuery({
+        queryKey: ['settings-users'],
+        staleTime: STATS_STALE_MS,
+        queryFn: () =>
+          api
+            .get('users', { searchParams: { limit: 100 } })
             .json<{ data: unknown[] }>()
             .then((r) => r.data),
       }),

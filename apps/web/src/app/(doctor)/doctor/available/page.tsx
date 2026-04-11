@@ -70,7 +70,7 @@ export default function DoctorAvailableShiftsPage() {
       toast.success('Plantão confirmado com sucesso.')
       await queryClient.invalidateQueries({ queryKey: ['doctor-available-shifts'] })
       await queryClient.invalidateQueries({ queryKey: ['doctor-my-confirmations'] })
-      await queryClient.invalidateQueries({ queryKey: ['doctor-calendar-confirmations'] })
+      await queryClient.invalidateQueries({ queryKey: ['doctor-my-confirmations'] })
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Falha ao confirmar plantão.')
     }
