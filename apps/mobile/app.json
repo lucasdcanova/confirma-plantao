@@ -41,26 +41,9 @@
       "output": "static",
       "favicon": "./assets/brand/favicon.png"
     },
-    "plugins": [
-      "expo-router",
-      [
-        "expo-splash-screen",
-        {
-          "image": "./assets/brand/logo-full.png",
-          "imageWidth": 200,
-          "resizeMode": "contain",
-          "backgroundColor": "#09090f"
-        }
-      ]
-    ],
-    "experiments": {
-      "typedRoutes": true
-    },
+    "plugins": [],
     "extra": {
       "pwaUrl": "https://plantaosync.onrender.com",
-      "router": {
-        "origin": false
-      },
       "eas": {
         "projectId": "6ed8b666-5d6d-4b43-a78b-727ebc59b935"
       }
