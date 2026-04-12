@@ -12,7 +12,6 @@
     "build:ios:review": "eas build --platform ios --profile production --auto-submit",
     "submit:android": "eas submit --platform android",
     "submit:ios": "eas submit --platform ios --profile production --latest",
-    "lint": "eslint \"app/**/*.tsx\"",
     "format": "prettier --write \"app/**/*.{ts,tsx}\""
   },
   "dependencies": {
