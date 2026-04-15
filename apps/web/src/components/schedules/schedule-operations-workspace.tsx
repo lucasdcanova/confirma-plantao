@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import {
+  addDays,
   addMonths,
   eachDayOfInterval,
   endOfMonth,
@@ -13,12 +14,15 @@ import {
   parseISO,
   startOfMonth,
   startOfWeek,
+  subDays,
   subMonths,
 } from 'date-fns'
 import { ptBR } from 'date-fns/locale'
 import {
   AlertCircle,
   CalendarCheck,
+  CalendarDays,
+  CalendarRange,
   ChevronLeft,
   ChevronRight,
   Loader2,
@@ -90,6 +94,7 @@ export function ScheduleOperationsWorkspace({
   const [feedback, setFeedback] = useState<WorkspaceFeedback>(null)
   const [pendingActionKey, setPendingActionKey] = useState<string | null>(null)
   const [recurringActionKey, setRecurringActionKey] = useState<string | null>(null)
+  const [viewMode, setViewMode] = useState<'week' | 'month'>('week')
 
   const shifts = useMemo(
     () =>
@@ -345,32 +350,257 @@ export function ScheduleOperationsWorkspace({
 
         {/* Calendar — full width */}
         <div className="p-4 sm:p-6">
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
             <div className="flex items-center gap-1">
               <Button
                 type="button"
                 size="icon"
                 variant="ghost"
                 className="h-9 w-9"
-                onClick={() => setCurrentMonth((value) => subMonths(value, 1))}
+                onClick={() => {
+                  if (viewMode === 'month') {
+                    setCurrentMonth((value) => subMonths(value, 1))
+                  } else {
+                    setCurrentMonth((value) => subDays(value, 7))
+                  }
+                }}
               >
                 <ChevronLeft className="h-4 w-4" />
               </Button>
               <p className="min-w-[180px] text-center text-base font-bold capitalize text-slate-900">
-                {format(currentMonth, "MMMM 'de' yyyy", { locale: ptBR })}
+                {viewMode === 'month'
+                  ? format(currentMonth, "MMMM 'de' yyyy", { locale: ptBR })
+                  : (() => {
+                      const start = startOfWeek(currentMonth, { weekStartsOn: 1 })
+                      const end = addDays(start, 6)
+                      return start.getMonth() === end.getMonth()
+                        ? `${format(start, 'd')}–${format(end, "d 'de' MMM", { locale: ptBR })}`
+                        : `${format(start, "d 'de' MMM", { locale: ptBR })} – ${format(end, "d 'de' MMM", { locale: ptBR })}`
+                    })()}
               </p>
               <Button
                 type="button"
                 size="icon"
                 variant="ghost"
                 className="h-9 w-9"
-                onClick={() => setCurrentMonth((value) => addMonths(value, 1))}
+                onClick={() => {
+                  if (viewMode === 'month') {
+                    setCurrentMonth((value) => addMonths(value, 1))
+                  } else {
+                    setCurrentMonth((value) => addDays(value, 7))
+                  }
+                }}
               >
                 <ChevronRight className="h-4 w-4" />
               </Button>
             </div>
+
+            {/* Toggle Semana/Mês */}
+            <div className="bg-slate-100 inline-flex rounded-lg p-0.5">
+              {[
+                { id: 'week' as const, label: 'Semana', icon: CalendarRange },
+                { id: 'month' as const, label: 'Mês', icon: CalendarDays },
+              ].map((mode) => {
+                const Icon = mode.icon
+                const isActive = viewMode === mode.id
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setViewMode(mode.id)}
+                    className={cn(
+                      'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                      isActive
+                        ? 'bg-white text-slate-900 shadow-sm'
+                        : 'text-slate-500 hover:text-slate-900',
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    {mode.label}
+                  </button>
+                )
+              })}
+            </div>
           </div>
 
+          {viewMode === 'week' ? (
+            <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white">
+              <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
+                {WEEKDAYS.map((weekday) => (
+                  <div
+                    key={weekday}
+                    className="px-1 py-2 text-center text-[11px] font-semibold uppercase tracking-wider text-slate-500"
+                  >
+                    {weekday}
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-7">
+                {Array.from({ length: 7 }, (_, i) =>
+                  addDays(startOfWeek(currentMonth, { weekStartsOn: 1 }), i),
+                ).map((day) => {
+                  const key = format(day, 'yyyy-MM-dd')
+                  const dayShifts = shiftsByDay.get(key) ?? []
+                  const dailySlots = dayShifts.reduce((acc, shift) => acc + shift.requiredCount, 0)
+                  const dailyFilled = dayShifts.reduce(
+                    (acc, shift) => acc + getShiftConfirmations(shift).length,
+                    0,
+                  )
+                  const dailyDoctors = Array.from(
+                    new Set(
+                      dayShifts.flatMap((shift) =>
+                        getShiftConfirmations(shift).map(
+                          (confirmation) => confirmation.user?.name ?? confirmation.userId,
+                        ),
+                      ),
+                    ),
+                  )
+                  const selected = selectedDate ? isSameDay(day, selectedDate) : false
+                  const fillPercent =
+                    dailySlots > 0 ? Math.min(100, (dailyFilled / dailySlots) * 100) : 0
+                  const hasGap = dailySlots > 0 && dailyFilled < dailySlots
+
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        setSelectedDateKey(key)
+                        setCurrentMonth(day)
+                        const nextShift =
+                          dayShifts.find(
+                            (shift) =>
+                              getShiftConfirmations(shift).length < shift.requiredCount,
+                          ) ?? dayShifts[0]
+                        setSelectedShiftId(nextShift?.id ?? null)
+                      }}
+                      className={cn(
+                        'group relative flex min-h-[140px] flex-col border-b border-r border-slate-100 p-2 text-left transition-colors sm:min-h-[170px] sm:p-3',
+                        selected && 'bg-brand-600 text-white',
+                        !selected && 'hover:bg-brand-50/50',
+                      )}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span
+                          className={cn(
+                            'inline-flex h-7 w-7 items-center justify-center rounded-full text-sm font-bold',
+                            selected
+                              ? 'bg-white text-brand-700'
+                              : isToday(day)
+                                ? 'bg-brand-600 text-white'
+                                : 'text-slate-800',
+                          )}
+                        >
+                          {format(day, 'd')}
+                        </span>
+                        {dayShifts.length > 0 && (
+                          <span
+                            className={cn(
+                              'rounded-md px-1.5 py-0.5 text-[10px] font-semibold',
+                              selected
+                                ? 'bg-white/20 text-white'
+                                : hasGap
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : 'bg-emerald-100 text-emerald-800',
+                            )}
+                          >
+                            {dailyFilled}/{dailySlots}
+                          </span>
+                        )}
+                      </div>
+
+                      {dayShifts.length > 0 ? (
+                        <div className="mt-2 space-y-1.5">
+                          <div
+                            className={cn(
+                              'h-1.5 overflow-hidden rounded-full',
+                              selected ? 'bg-white/20' : 'bg-slate-200',
+                            )}
+                          >
+                            <div
+                              className={cn(
+                                'h-full rounded-full transition-all',
+                                selected
+                                  ? 'bg-white'
+                                  : fillPercent >= 100
+                                    ? 'bg-emerald-500'
+                                    : fillPercent > 0
+                                      ? 'bg-brand-500'
+                                      : 'bg-slate-300',
+                              )}
+                              style={{ width: `${fillPercent}%` }}
+                            />
+                          </div>
+                          {/* Lista detalhada de shifts (vista semanal mostra mais) */}
+                          <div className="space-y-1">
+                            {dayShifts.slice(0, 3).map((shift) => (
+                              <div
+                                key={shift.id}
+                                className={cn(
+                                  'rounded px-1.5 py-0.5 text-[9px] font-medium leading-tight sm:text-[10px]',
+                                  selected
+                                    ? 'bg-white/15 text-white'
+                                    : 'bg-slate-100 text-slate-700',
+                                )}
+                              >
+                                {shift.startTime}-{shift.endTime}
+                              </div>
+                            ))}
+                            {dayShifts.length > 3 && (
+                              <span
+                                className={cn(
+                                  'text-[9px] font-medium sm:text-[10px]',
+                                  selected ? 'text-white/70' : 'text-slate-400',
+                                )}
+                              >
+                                +{dayShifts.length - 3}
+                              </span>
+                            )}
+                          </div>
+                          {dailyDoctors.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {dailyDoctors.slice(0, 2).map((doctor) => (
+                                <span
+                                  key={`${key}-${doctor}`}
+                                  className={cn(
+                                    'truncate rounded px-1 py-0.5 text-[9px] font-medium leading-tight',
+                                    selected
+                                      ? 'bg-white/15 text-white'
+                                      : 'bg-emerald-50 text-emerald-700',
+                                  )}
+                                >
+                                  {doctor.split(' ')[0]}
+                                </span>
+                              ))}
+                              {dailyDoctors.length > 2 && (
+                                <span
+                                  className={cn(
+                                    'text-[9px] font-medium',
+                                    selected ? 'text-white/70' : 'text-slate-400',
+                                  )}
+                                >
+                                  +{dailyDoctors.length - 2}
+                                </span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <p
+                          className={cn(
+                            'mt-auto text-[10px]',
+                            selected ? 'text-white/50' : 'text-slate-300',
+                          )}
+                        >
+                          Sem plantão
+                        </p>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ) : (
           <div className="mt-3 overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <div className="grid grid-cols-7 border-b border-slate-200 bg-slate-50">
               {WEEKDAYS.map((weekday) => (
@@ -518,6 +748,7 @@ export function ScheduleOperationsWorkspace({
               })}
             </div>
           </div>
+          )}
         </div>
 
         {/* Shift details + Inspection — below calendar */}
