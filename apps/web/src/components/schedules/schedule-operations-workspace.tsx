@@ -352,49 +352,32 @@ export function ScheduleOperationsWorkspace({
         {/* Calendar — full width */}
         <div className="p-4 sm:p-6">
           <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
-            <div className="flex items-center gap-1">
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="h-9 w-9"
-                onClick={() => {
-                  if (viewMode === 'month') {
-                    setCurrentMonth((value) => subMonths(value, 1))
-                  } else {
-                    setCurrentMonth((value) => subDays(value, 7))
-                  }
-                }}
-              >
-                <ChevronLeft className="h-4 w-4" />
-              </Button>
-              <p className="min-w-[180px] text-center text-base font-bold capitalize text-slate-900">
-                {viewMode === 'month'
-                  ? format(currentMonth, "MMMM 'de' yyyy", { locale: ptBR })
-                  : (() => {
-                      const start = startOfWeek(currentMonth, { weekStartsOn: 1 })
-                      const end = addDays(start, 6)
-                      return start.getMonth() === end.getMonth()
-                        ? `${format(start, 'd')}–${format(end, "d 'de' MMM", { locale: ptBR })}`
-                        : `${format(start, "d 'de' MMM", { locale: ptBR })} – ${format(end, "d 'de' MMM", { locale: ptBR })}`
-                    })()}
-              </p>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                className="h-9 w-9"
-                onClick={() => {
-                  if (viewMode === 'month') {
-                    setCurrentMonth((value) => addMonths(value, 1))
-                  } else {
-                    setCurrentMonth((value) => addDays(value, 7))
-                  }
-                }}
-              >
-                <ChevronRight className="h-4 w-4" />
-              </Button>
-            </div>
+            {/* Navegação de mês — só aparece no modo mês */}
+            {viewMode === 'month' && (
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="h-9 w-9"
+                  onClick={() => setCurrentMonth((value) => subMonths(value, 1))}
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <p className="min-w-[180px] text-center text-base font-bold capitalize text-slate-900">
+                  {format(currentMonth, "MMMM 'de' yyyy", { locale: ptBR })}
+                </p>
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  className="h-9 w-9"
+                  onClick={() => setCurrentMonth((value) => addMonths(value, 1))}
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            )}
 
             {/* Toggle Semana/Mês */}
             <div className="bg-slate-100 inline-flex rounded-lg p-0.5">
