@@ -1,5 +1,6 @@
 import type {
   ConfirmationStatus,
+  ScheduleCoverageBlock,
   ScheduleCoverageMode,
   ScheduleStatus,
   ShiftSource,
@@ -16,6 +17,22 @@ type ApiLocation = {
   updatedAt?: string
 }
 
+type ApiCoverageBlock = {
+  id: string
+  scheduleId: string
+  label?: string | null
+  specialty?: string | null
+  coverageMode?: ScheduleCoverageMode | null
+  coverageStartTime?: string | null
+  coverageEndTime?: string | null
+  shiftDurationHours: number
+  professionalsPerShift: number
+  shiftValue: number
+  orderIndex?: number | null
+  createdAt?: string | null
+  updatedAt?: string | null
+}
+
 type ApiSchedule = {
   id: string
   organizationId: string
@@ -24,12 +41,7 @@ type ApiSchedule = {
   description?: string | null
   startDate: string
   endDate: string
-  coverageMode?: ScheduleCoverageMode | null
-  coverageStartTime?: string | null
-  coverageEndTime?: string | null
-  shiftDurationHours?: number | null
-  professionalsPerShift?: number | null
-  shiftValue?: number | null
+  coverageBlocks?: ApiCoverageBlock[] | null
   requireSwapApproval?: boolean | null
   geofenceLat?: number | null
   geofenceLng?: number | null
@@ -47,6 +59,7 @@ type ApiSchedule = {
 type ApiShift = {
   id: string
   scheduleId: string
+  coverageBlockId?: string | null
   date: string
   startTime: string
   endTime: string
@@ -141,6 +154,24 @@ function buildScheduleGeofence(schedule: ApiSchedule): ScheduleGeofenceConfig | 
   }
 }
 
+function mapApiCoverageBlock(block: ApiCoverageBlock, idx: number): ScheduleCoverageBlock {
+  return {
+    id: block.id,
+    scheduleId: block.scheduleId,
+    label: block.label ?? null,
+    specialty: block.specialty ?? null,
+    coverageMode: block.coverageMode ?? 'FULL_DAY',
+    coverageStartTime: block.coverageStartTime ?? undefined,
+    coverageEndTime: block.coverageEndTime ?? undefined,
+    shiftDurationHours: Number(block.shiftDurationHours),
+    professionalsPerShift: Number(block.professionalsPerShift),
+    shiftValue: Number(block.shiftValue),
+    orderIndex: Number.isFinite(block.orderIndex) ? Number(block.orderIndex) : idx,
+    createdAt: block.createdAt ?? undefined,
+    updatedAt: block.updatedAt ?? undefined,
+  }
+}
+
 export function mapApiScheduleToManager(schedule: ApiSchedule): ManagerSchedule {
   const shifts =
     schedule.shifts?.map((shift) => {
@@ -150,6 +181,7 @@ export function mapApiScheduleToManager(schedule: ApiSchedule): ManagerSchedule 
       return {
         id: shift.id,
         scheduleId: shift.scheduleId,
+        coverageBlockId: shift.coverageBlockId ?? null,
         locationId: shift.locationId,
         date: toDateKey(shift.date),
         startTime: shift.startTime,
@@ -207,6 +239,9 @@ export function mapApiScheduleToManager(schedule: ApiSchedule): ManagerSchedule 
       locationId: shift.locationId,
     }))
 
+  const coverageBlocks =
+    schedule.coverageBlocks?.map((block, idx) => mapApiCoverageBlock(block, idx)) ?? []
+
   return {
     id: schedule.id,
     organizationId: schedule.organizationId,
@@ -215,11 +250,7 @@ export function mapApiScheduleToManager(schedule: ApiSchedule): ManagerSchedule 
     description: schedule.description ?? undefined,
     startDate: toDateKey(schedule.startDate),
     endDate: toDateKey(schedule.endDate),
-    coverageMode: schedule.coverageMode ?? 'FULL_DAY',
-    coverageStartTime: schedule.coverageStartTime ?? undefined,
-    coverageEndTime: schedule.coverageEndTime ?? undefined,
-    shiftDurationHours: schedule.shiftDurationHours ?? 12,
-    professionalsPerShift: schedule.professionalsPerShift ?? 1,
+    coverageBlocks,
     status: schedule.status,
     publishedAt: schedule.publishedAt ? toDateKey(schedule.publishedAt) : undefined,
     createdAt: toDateKey(schedule.createdAt),
@@ -233,7 +264,6 @@ export function mapApiScheduleToManager(schedule: ApiSchedule): ManagerSchedule 
       : undefined,
     extraShifts,
     requireSwapApproval: schedule.requireSwapApproval ?? true,
-    shiftValue: schedule.shiftValue ?? 140_000,
     geofence: buildScheduleGeofence(schedule),
   }
 }

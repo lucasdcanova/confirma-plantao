@@ -4,6 +4,22 @@ export type FinancialStatus = 'PENDING' | 'CONFIRMED' | 'PAID' | 'CANCELLED'
 export type ScheduleCoverageMode = 'FULL_DAY' | 'CUSTOM_WINDOW'
 export type ShiftSource = 'BASE' | 'EXTRA'
 
+export interface ScheduleCoverageBlock {
+  id: string
+  scheduleId: string
+  label?: string | null
+  specialty?: string | null
+  coverageMode: ScheduleCoverageMode
+  coverageStartTime?: string | null
+  coverageEndTime?: string | null
+  shiftDurationHours: number
+  professionalsPerShift: number
+  shiftValue: number
+  orderIndex: number
+  createdAt?: string
+  updatedAt?: string
+}
+
 export interface Schedule {
   id: string
   organizationId: string
@@ -12,15 +28,11 @@ export interface Schedule {
   description?: string
   startDate: string
   endDate: string
-  coverageMode?: ScheduleCoverageMode
-  coverageStartTime?: string
-  coverageEndTime?: string
-  shiftDurationHours?: number
-  professionalsPerShift?: number
   status: ScheduleStatus
   publishedAt?: string
   createdAt: string
   updatedAt: string
+  coverageBlocks?: ScheduleCoverageBlock[]
   shifts?: Shift[]
   location?: {
     id: string
@@ -31,6 +43,7 @@ export interface Schedule {
 export interface Shift {
   id: string
   scheduleId: string
+  coverageBlockId?: string | null
   locationId: string
   date: string
   startTime: string
@@ -70,17 +83,26 @@ export interface ShiftConfirmation {
   shift?: Shift
 }
 
+export interface CoverageBlockInput {
+  id?: string
+  label?: string | null
+  specialty?: string | null
+  coverageMode?: ScheduleCoverageMode
+  coverageStartTime?: string
+  coverageEndTime?: string
+  shiftDurationHours: number
+  professionalsPerShift: number
+  shiftValue: number
+  orderIndex?: number
+}
+
 export interface CreateScheduleDto {
   locationId: string
   title: string
   description?: string
   startDate: string
   endDate?: string
-  coverageMode?: ScheduleCoverageMode
-  coverageStartTime?: string
-  coverageEndTime?: string
-  shiftDurationHours?: number
-  professionalsPerShift?: number
+  coverageBlocks: CoverageBlockInput[]
 }
 
 export interface CreateShiftDto {
