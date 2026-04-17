@@ -9,6 +9,7 @@ import { PrismaService } from '../../prisma/prisma.service'
 import { CreateScheduleDto } from './dto/create-schedule.dto'
 import { UpdateScheduleDto } from './dto/update-schedule.dto'
 import { ScheduleFiltersDto } from './dto/schedule-filters.dto'
+import { CoverageBlockDto } from './dto/coverage-block.dto'
 
 const OPEN_ENDED_SCHEDULE_END_DATE = '9999-12-31'
 const DEFAULT_SHIFT_VALUE = 140_000
@@ -17,6 +18,9 @@ const OPEN_ENDED_GENERATION_DAYS = 90
 
 const SCHEDULE_DETAILS_INCLUDE = {
   location: true,
+  coverageBlocks: {
+    orderBy: [{ orderIndex: 'asc' as const }, { createdAt: 'asc' as const }],
+  },
   shifts: {
     include: {
       location: true,
@@ -49,6 +53,19 @@ const SCHEDULE_DETAILS_INCLUDE = {
     orderBy: [{ date: 'asc' as const }, { startTime: 'asc' as const }],
   },
 } satisfies Prisma.ScheduleInclude
+
+type NormalizedCoverageBlock = {
+  id?: string
+  label: string | null
+  specialty: string | null
+  coverageMode: ScheduleCoverageMode
+  coverageStartTime: string | null
+  coverageEndTime: string | null
+  shiftDurationHours: number
+  professionalsPerShift: number
+  shiftValue: number
+  orderIndex: number
+}
 
 function parseTimeToMinutes(value: string) {
   const [hourPart, minutePart] = value.split(':')
@@ -84,8 +101,13 @@ function addDaysUtc(date: Date, days: number) {
   return next
 }
 
-function buildShiftKey(date: string | Date, startTime: string, endTime: string) {
-  return `${toDateKey(date)}::${startTime}::${endTime}`
+function buildShiftKey(
+  coverageBlockId: string,
+  date: string | Date,
+  startTime: string,
+  endTime: string,
+) {
+  return `${coverageBlockId}::${toDateKey(date)}::${startTime}::${endTime}`
 }
 
 function getCoverageDurationHours(
@@ -106,65 +128,93 @@ function getCoverageDurationHours(
   return durationMinutes / 60
 }
 
-function validateCoverageRules(input: {
-  coverageMode: ScheduleCoverageMode
-  coverageStartTime?: string | null
-  coverageEndTime?: string | null
-  shiftDurationHours?: number | null
-}) {
-  const coverageDurationHours = getCoverageDurationHours(
-    input.coverageMode,
-    input.coverageStartTime,
-    input.coverageEndTime,
-  )
-
-  if (!Number.isFinite(coverageDurationHours) || coverageDurationHours <= 0) {
-    throw new BadRequestException('Período de cobertura inválido.')
+function normalizeBlocks(blocks: CoverageBlockDto[]): NormalizedCoverageBlock[] {
+  if (!Array.isArray(blocks) || blocks.length === 0) {
+    throw new BadRequestException('A escala precisa de ao menos um bloco de cobertura.')
   }
 
-  if (input.shiftDurationHours === null || input.shiftDurationHours === undefined) return
+  return blocks.map((block, index) => {
+    const coverageMode = block.coverageMode ?? ScheduleCoverageMode.FULL_DAY
+    const coverageStartTime =
+      coverageMode === ScheduleCoverageMode.CUSTOM_WINDOW ? block.coverageStartTime ?? null : null
+    const coverageEndTime =
+      coverageMode === ScheduleCoverageMode.CUSTOM_WINDOW ? block.coverageEndTime ?? null : null
 
-  if (input.shiftDurationHours > coverageDurationHours) {
-    throw new BadRequestException(
-      'A duração do plantão não pode ser maior que a janela de cobertura.',
+    const coverageDurationHours = getCoverageDurationHours(
+      coverageMode,
+      coverageStartTime,
+      coverageEndTime,
     )
-  }
 
-  const shiftsPerPeriod = coverageDurationHours / input.shiftDurationHours
-  if (!Number.isInteger(shiftsPerPeriod)) {
-    throw new BadRequestException(
-      'A duração do plantão deve dividir exatamente a cobertura da escala.',
-    )
-  }
+    if (!Number.isFinite(coverageDurationHours) || coverageDurationHours <= 0) {
+      throw new BadRequestException(
+        `Bloco ${index + 1}: período de cobertura inválido.`,
+      )
+    }
+
+    if (!Number.isFinite(block.shiftDurationHours) || block.shiftDurationHours < 1) {
+      throw new BadRequestException(
+        `Bloco ${index + 1}: duração do plantão inválida.`,
+      )
+    }
+
+    if (block.shiftDurationHours > coverageDurationHours) {
+      throw new BadRequestException(
+        `Bloco ${index + 1}: a duração do plantão não pode ser maior que a cobertura.`,
+      )
+    }
+
+    const shiftsPerPeriod = coverageDurationHours / block.shiftDurationHours
+    if (!Number.isInteger(shiftsPerPeriod)) {
+      throw new BadRequestException(
+        `Bloco ${index + 1}: a duração do plantão precisa dividir exatamente a cobertura.`,
+      )
+    }
+
+    return {
+      id: block.id,
+      label: block.label?.trim() || null,
+      specialty: block.specialty?.trim() || null,
+      coverageMode,
+      coverageStartTime,
+      coverageEndTime,
+      shiftDurationHours: Math.round(block.shiftDurationHours),
+      professionalsPerShift:
+        Number.isFinite(block.professionalsPerShift) && block.professionalsPerShift > 0
+          ? Math.round(block.professionalsPerShift)
+          : 1,
+      shiftValue:
+        Number.isFinite(block.shiftValue) && block.shiftValue > 0
+          ? Math.round(block.shiftValue)
+          : DEFAULT_SHIFT_VALUE,
+      orderIndex:
+        Number.isFinite(block.orderIndex) && (block.orderIndex ?? 0) >= 0
+          ? Math.round(block.orderIndex ?? 0)
+          : index,
+    }
+  })
 }
 
-function buildShiftWindows(input: {
-  coverageMode: ScheduleCoverageMode
-  coverageStartTime?: string | null
-  coverageEndTime?: string | null
-  shiftDurationHours?: number | null
-}) {
-  if (!input.shiftDurationHours || input.shiftDurationHours < 1) return []
-
+function buildShiftWindows(block: NormalizedCoverageBlock) {
   const coverageDurationHours = getCoverageDurationHours(
-    input.coverageMode,
-    input.coverageStartTime,
-    input.coverageEndTime,
+    block.coverageMode,
+    block.coverageStartTime,
+    block.coverageEndTime,
   )
 
   if (!Number.isFinite(coverageDurationHours) || coverageDurationHours <= 0) return []
 
-  const shiftCount = coverageDurationHours / input.shiftDurationHours
+  const shiftCount = coverageDurationHours / block.shiftDurationHours
   if (!Number.isInteger(shiftCount)) return []
 
   const startTime =
-    input.coverageMode === ScheduleCoverageMode.FULL_DAY
+    block.coverageMode === ScheduleCoverageMode.FULL_DAY
       ? DEFAULT_FULL_DAY_START_TIME
-      : input.coverageStartTime
+      : block.coverageStartTime
 
   if (!startTime) return []
 
-  const durationMinutes = input.shiftDurationHours * 60
+  const durationMinutes = block.shiftDurationHours * 60
   let cursorMinutes = parseTimeToMinutes(startTime)
   if (!Number.isFinite(cursorMinutes)) return []
 
@@ -187,68 +237,50 @@ function resolveGenerationEndDate(startDate: string, endDate: string) {
   return parseDateOnly(endDate)
 }
 
+type BaseShiftTemplate = {
+  scheduleId: string
+  coverageBlockId: string
+  locationId: string
+  date: Date
+  startTime: string
+  endTime: string
+  specialty: string | null
+  requiredCount: number
+  valuePerShift: Prisma.Decimal
+  source: ShiftSource
+}
+
 function buildBaseShiftTemplates(input: {
   scheduleId: string
   locationId: string
   startDate: string
   endDate: string
-  coverageMode: ScheduleCoverageMode
-  coverageStartTime?: string | null
-  coverageEndTime?: string | null
-  shiftDurationHours?: number | null
-  professionalsPerShift?: number | null
-  shiftValue?: number | null
-}) {
-  const windows = buildShiftWindows(input)
-  if (windows.length === 0) return [] as Array<{
-    scheduleId: string
-    locationId: string
-    date: Date
-    startTime: string
-    endTime: string
-    specialty: null
-    requiredCount: number
-    valuePerShift: Prisma.Decimal
-    source: ShiftSource
-  }>
-
-  const requiredCount =
-    Number.isFinite(input.professionalsPerShift) && Number(input.professionalsPerShift) > 0
-      ? Math.round(Number(input.professionalsPerShift))
-      : 1
-  const valuePerShift =
-    Number.isFinite(input.shiftValue) && Number(input.shiftValue) > 0
-      ? new Prisma.Decimal(Math.round(Number(input.shiftValue)))
-      : new Prisma.Decimal(DEFAULT_SHIFT_VALUE)
-
+  blocks: Array<NormalizedCoverageBlock & { id: string }>
+}): BaseShiftTemplate[] {
   const startDate = parseDateOnly(input.startDate)
   const endDate = resolveGenerationEndDate(input.startDate, input.endDate)
 
-  const templates: Array<{
-    scheduleId: string
-    locationId: string
-    date: Date
-    startTime: string
-    endTime: string
-    specialty: null
-    requiredCount: number
-    valuePerShift: Prisma.Decimal
-    source: ShiftSource
-  }> = []
+  const templates: BaseShiftTemplate[] = []
 
   for (let cursor = startDate; cursor <= endDate; cursor = addDaysUtc(cursor, 1)) {
-    for (const window of windows) {
-      templates.push({
-        scheduleId: input.scheduleId,
-        locationId: input.locationId,
-        date: new Date(cursor),
-        startTime: window.startTime,
-        endTime: window.endTime,
-        specialty: null,
-        requiredCount,
-        valuePerShift,
-        source: ShiftSource.BASE,
-      })
+    for (const block of input.blocks) {
+      const windows = buildShiftWindows(block)
+      if (windows.length === 0) continue
+
+      for (const window of windows) {
+        templates.push({
+          scheduleId: input.scheduleId,
+          coverageBlockId: block.id,
+          locationId: input.locationId,
+          date: new Date(cursor),
+          startTime: window.startTime,
+          endTime: window.endTime,
+          specialty: block.specialty,
+          requiredCount: block.professionalsPerShift,
+          valuePerShift: new Prisma.Decimal(block.shiftValue),
+          source: ShiftSource.BASE,
+        })
+      }
     }
   }
 
@@ -279,6 +311,9 @@ export class SchedulesService {
         where,
         include: {
           location: true,
+          coverageBlocks: {
+            orderBy: [{ orderIndex: 'asc' }, { createdAt: 'asc' }],
+          },
           _count: { select: { shifts: true } },
         },
         orderBy: { startDate: 'desc' },
@@ -327,18 +362,7 @@ export class SchedulesService {
       throw new BadRequestException('Data de início não pode ser posterior à data de fim')
     }
 
-    const coverageMode = dto.coverageMode ?? ScheduleCoverageMode.FULL_DAY
-    const coverageStartTime =
-      coverageMode === ScheduleCoverageMode.CUSTOM_WINDOW ? dto.coverageStartTime : null
-    const coverageEndTime =
-      coverageMode === ScheduleCoverageMode.CUSTOM_WINDOW ? dto.coverageEndTime : null
-
-    validateCoverageRules({
-      coverageMode,
-      coverageStartTime,
-      coverageEndTime,
-      shiftDurationHours: dto.shiftDurationHours ?? null,
-    })
+    const normalizedBlocks = normalizeBlocks(dto.coverageBlocks)
 
     const created = await this.prisma.$transaction(
       async (tx) => {
@@ -350,12 +374,6 @@ export class SchedulesService {
             description: dto.description,
             startDate: new Date(dto.startDate),
             endDate: new Date(endDate),
-            coverageMode,
-            coverageStartTime,
-            coverageEndTime,
-            shiftDurationHours: dto.shiftDurationHours,
-            professionalsPerShift: dto.professionalsPerShift,
-            shiftValue: dto.shiftValue ?? DEFAULT_SHIFT_VALUE,
             requireSwapApproval: dto.requireSwapApproval ?? true,
             geofenceLat: dto.geofenceLat,
             geofenceLng: dto.geofenceLng,
@@ -366,17 +384,34 @@ export class SchedulesService {
           },
         })
 
+        const createdBlocks = await Promise.all(
+          normalizedBlocks.map((block) =>
+            tx.scheduleCoverageBlock.create({
+              data: {
+                scheduleId: schedule.id,
+                label: block.label,
+                specialty: block.specialty,
+                coverageMode: block.coverageMode,
+                coverageStartTime: block.coverageStartTime,
+                coverageEndTime: block.coverageEndTime,
+                shiftDurationHours: block.shiftDurationHours,
+                professionalsPerShift: block.professionalsPerShift,
+                shiftValue: block.shiftValue,
+                orderIndex: block.orderIndex,
+              },
+            }),
+          ),
+        )
+
         await this.syncBaseShifts(tx, {
           scheduleId: schedule.id,
           locationId: dto.locationId,
           startDate: dto.startDate,
           endDate,
-          coverageMode,
-          coverageStartTime,
-          coverageEndTime,
-          shiftDurationHours: dto.shiftDurationHours ?? null,
-          professionalsPerShift: dto.professionalsPerShift ?? null,
-          shiftValue: dto.shiftValue ?? DEFAULT_SHIFT_VALUE,
+          blocks: createdBlocks.map((persisted, idx) => ({
+            ...normalizedBlocks[idx],
+            id: persisted.id,
+          })),
         })
 
         return tx.schedule.findUniqueOrThrow({
@@ -411,40 +446,38 @@ export class SchedulesService {
     }
 
     const nextLocationId = dto.locationId ?? schedule.locationId
-    const nextCoverageMode = dto.coverageMode ?? schedule.coverageMode
-    const nextCoverageStartTime =
-      (dto.coverageMode ?? schedule.coverageMode) === ScheduleCoverageMode.CUSTOM_WINDOW
-        ? dto.coverageStartTime ?? schedule.coverageStartTime
-        : null
-    const nextCoverageEndTime =
-      (dto.coverageMode ?? schedule.coverageMode) === ScheduleCoverageMode.CUSTOM_WINDOW
-        ? dto.coverageEndTime ?? schedule.coverageEndTime
-        : null
-    const nextShiftDurationHours = dto.shiftDurationHours ?? schedule.shiftDurationHours
-    const nextProfessionalsPerShift =
-      dto.professionalsPerShift ?? schedule.professionalsPerShift ?? 1
-    const nextShiftValue = dto.shiftValue ?? schedule.shiftValue ?? DEFAULT_SHIFT_VALUE
 
-    validateCoverageRules({
-      coverageMode: nextCoverageMode,
-      coverageStartTime: nextCoverageStartTime,
-      coverageEndTime: nextCoverageEndTime,
-      shiftDurationHours: nextShiftDurationHours,
-    })
+    const blocksDirty = dto.coverageBlocks !== undefined
+    const normalizedBlocks = blocksDirty
+      ? normalizeBlocks(dto.coverageBlocks!)
+      : schedule.coverageBlocks.map((b, idx) => ({
+          id: b.id,
+          label: b.label,
+          specialty: b.specialty,
+          coverageMode: b.coverageMode,
+          coverageStartTime: b.coverageStartTime,
+          coverageEndTime: b.coverageEndTime,
+          shiftDurationHours: b.shiftDurationHours,
+          professionalsPerShift: b.professionalsPerShift,
+          shiftValue: b.shiftValue,
+          orderIndex: b.orderIndex ?? idx,
+        }))
 
     const updated = await this.prisma.$transaction(
       async (tx) => {
+        const persistedBlocks = blocksDirty
+          ? await this.syncCoverageBlocks(tx, id, schedule.coverageBlocks, normalizedBlocks)
+          : schedule.coverageBlocks.map((b) => ({ id: b.id }))
+
         await this.syncBaseShifts(tx, {
           scheduleId: id,
           locationId: nextLocationId,
           startDate: nextStartDate,
           endDate: nextEndDate,
-          coverageMode: nextCoverageMode,
-          coverageStartTime: nextCoverageStartTime,
-          coverageEndTime: nextCoverageEndTime,
-          shiftDurationHours: nextShiftDurationHours,
-          professionalsPerShift: nextProfessionalsPerShift,
-          shiftValue: nextShiftValue,
+          blocks: persistedBlocks.map((persisted, idx) => ({
+            ...normalizedBlocks[idx],
+            id: persisted.id,
+          })),
         })
 
         await tx.schedule.update({
@@ -455,26 +488,6 @@ export class SchedulesService {
             ...(dto.description !== undefined && { description: dto.description }),
             ...(dto.startDate !== undefined && { startDate: new Date(dto.startDate) }),
             ...(dto.endDate !== undefined && { endDate: new Date(dto.endDate) }),
-            ...(dto.coverageMode !== undefined && { coverageMode: dto.coverageMode }),
-            ...(dto.coverageMode === ScheduleCoverageMode.FULL_DAY && {
-              coverageStartTime: null,
-              coverageEndTime: null,
-            }),
-            ...(dto.coverageMode === ScheduleCoverageMode.CUSTOM_WINDOW && {
-              coverageStartTime: dto.coverageStartTime,
-              coverageEndTime: dto.coverageEndTime,
-            }),
-            ...(dto.coverageMode === undefined &&
-              dto.coverageStartTime !== undefined && { coverageStartTime: dto.coverageStartTime }),
-            ...(dto.coverageMode === undefined &&
-              dto.coverageEndTime !== undefined && { coverageEndTime: dto.coverageEndTime }),
-            ...(dto.shiftDurationHours !== undefined && {
-              shiftDurationHours: dto.shiftDurationHours,
-            }),
-            ...(dto.professionalsPerShift !== undefined && {
-              professionalsPerShift: dto.professionalsPerShift,
-            }),
-            ...(dto.shiftValue !== undefined && { shiftValue: dto.shiftValue }),
             ...(dto.requireSwapApproval !== undefined && {
               requireSwapApproval: dto.requireSwapApproval,
             }),
@@ -583,12 +596,6 @@ export class SchedulesService {
             description: original.description,
             startDate: original.startDate,
             endDate: original.endDate,
-            coverageMode: original.coverageMode,
-            coverageStartTime: original.coverageStartTime,
-            coverageEndTime: original.coverageEndTime,
-            shiftDurationHours: original.shiftDurationHours,
-            professionalsPerShift: original.professionalsPerShift,
-            shiftValue: original.shiftValue,
             requireSwapApproval: original.requireSwapApproval,
             geofenceLat: original.geofenceLat,
             geofenceLng: original.geofenceLng,
@@ -599,10 +606,32 @@ export class SchedulesService {
           },
         })
 
+        const blockIdMap = new Map<string, string>()
+        for (const block of original.coverageBlocks) {
+          const created = await tx.scheduleCoverageBlock.create({
+            data: {
+              scheduleId: newSchedule.id,
+              label: block.label,
+              specialty: block.specialty,
+              coverageMode: block.coverageMode,
+              coverageStartTime: block.coverageStartTime,
+              coverageEndTime: block.coverageEndTime,
+              shiftDurationHours: block.shiftDurationHours,
+              professionalsPerShift: block.professionalsPerShift,
+              shiftValue: block.shiftValue,
+              orderIndex: block.orderIndex,
+            },
+          })
+          blockIdMap.set(block.id, created.id)
+        }
+
         if (original.shifts && original.shifts.length > 0) {
           await tx.shift.createMany({
             data: original.shifts.map((shift) => ({
               scheduleId: newSchedule.id,
+              coverageBlockId: shift.coverageBlockId
+                ? blockIdMap.get(shift.coverageBlockId) ?? null
+                : null,
               locationId: shift.locationId,
               date: shift.date,
               startTime: shift.startTime,
@@ -627,6 +656,79 @@ export class SchedulesService {
     return duplicated
   }
 
+  private async syncCoverageBlocks(
+    tx: Prisma.TransactionClient,
+    scheduleId: string,
+    existingBlocks: Array<{ id: string }>,
+    desiredBlocks: NormalizedCoverageBlock[],
+  ): Promise<Array<{ id: string }>> {
+    const existingIds = new Set(existingBlocks.map((b) => b.id))
+    const desiredWithId = desiredBlocks.filter((b) => b.id && existingIds.has(b.id))
+    const keptIds = new Set(desiredWithId.map((b) => b.id!))
+
+    const toDeleteIds = existingBlocks
+      .filter((b) => !keptIds.has(b.id))
+      .map((b) => b.id)
+
+    if (toDeleteIds.length > 0) {
+      const blockingCount = await tx.shiftConfirmation.count({
+        where: {
+          status: { in: ['PENDING', 'ACCEPTED'] },
+          shift: { coverageBlockId: { in: toDeleteIds } },
+        },
+      })
+      if (blockingCount > 0) {
+        throw new BadRequestException(
+          'Existem médicos designados em blocos que seriam removidos. Realoque-os antes de remover a cobertura.',
+        )
+      }
+      await tx.shift.deleteMany({
+        where: { coverageBlockId: { in: toDeleteIds }, source: 'BASE' },
+      })
+      await tx.scheduleCoverageBlock.deleteMany({ where: { id: { in: toDeleteIds } } })
+    }
+
+    const result: Array<{ id: string }> = []
+    for (let idx = 0; idx < desiredBlocks.length; idx++) {
+      const block = desiredBlocks[idx]
+      if (block.id && existingIds.has(block.id)) {
+        const updated = await tx.scheduleCoverageBlock.update({
+          where: { id: block.id },
+          data: {
+            label: block.label,
+            specialty: block.specialty,
+            coverageMode: block.coverageMode,
+            coverageStartTime: block.coverageStartTime,
+            coverageEndTime: block.coverageEndTime,
+            shiftDurationHours: block.shiftDurationHours,
+            professionalsPerShift: block.professionalsPerShift,
+            shiftValue: block.shiftValue,
+            orderIndex: idx,
+          },
+        })
+        result.push({ id: updated.id })
+      } else {
+        const created = await tx.scheduleCoverageBlock.create({
+          data: {
+            scheduleId,
+            label: block.label,
+            specialty: block.specialty,
+            coverageMode: block.coverageMode,
+            coverageStartTime: block.coverageStartTime,
+            coverageEndTime: block.coverageEndTime,
+            shiftDurationHours: block.shiftDurationHours,
+            professionalsPerShift: block.professionalsPerShift,
+            shiftValue: block.shiftValue,
+            orderIndex: idx,
+          },
+        })
+        result.push({ id: created.id })
+      }
+    }
+
+    return result
+  }
+
   private async syncBaseShifts(
     tx: Prisma.TransactionClient,
     input: {
@@ -634,17 +736,15 @@ export class SchedulesService {
       locationId: string
       startDate: string
       endDate: string
-      coverageMode: ScheduleCoverageMode
-      coverageStartTime?: string | null
-      coverageEndTime?: string | null
-      shiftDurationHours?: number | null
-      professionalsPerShift?: number | null
-      shiftValue?: number | null
+      blocks: Array<NormalizedCoverageBlock & { id: string }>
     },
   ) {
     const desiredShifts = buildBaseShiftTemplates(input)
     const desiredByKey = new Map(
-      desiredShifts.map((shift) => [buildShiftKey(shift.date, shift.startTime, shift.endTime), shift]),
+      desiredShifts.map((shift) => [
+        buildShiftKey(shift.coverageBlockId, shift.date, shift.startTime, shift.endTime),
+        shift,
+      ]),
     )
 
     const existingBaseShifts = await tx.shift.findMany({
@@ -666,15 +766,24 @@ export class SchedulesService {
     })
 
     const existingByKey = new Map(
-      existingBaseShifts.map((shift) => [
-        buildShiftKey(shift.date, shift.startTime, shift.endTime),
-        shift,
-      ]),
+      existingBaseShifts
+        .filter((shift) => shift.coverageBlockId !== null)
+        .map((shift) => [
+          buildShiftKey(shift.coverageBlockId!, shift.date, shift.startTime, shift.endTime),
+          shift,
+        ]),
     )
 
-    const shiftsToRemove = existingBaseShifts.filter(
-      (shift) => !desiredByKey.has(buildShiftKey(shift.date, shift.startTime, shift.endTime)),
-    )
+    const shiftsToRemove = existingBaseShifts.filter((shift) => {
+      if (!shift.coverageBlockId) return true
+      const key = buildShiftKey(
+        shift.coverageBlockId,
+        shift.date,
+        shift.startTime,
+        shift.endTime,
+      )
+      return !desiredByKey.has(key)
+    })
 
     const blockingRemovals = shiftsToRemove.filter((shift) => shift._count.confirmations > 0)
     if (blockingRemovals.length > 0) {
@@ -683,11 +792,26 @@ export class SchedulesService {
       )
     }
 
-    const toCreate: typeof desiredShifts = []
-    const toUpdate: Array<{ id: string; data: { locationId: string; requiredCount: number; valuePerShift: Prisma.Decimal; source: ShiftSource } }> = []
+    const toCreate: BaseShiftTemplate[] = []
+    const toUpdate: Array<{
+      id: string
+      data: {
+        locationId: string
+        requiredCount: number
+        valuePerShift: Prisma.Decimal
+        specialty: string | null
+        coverageBlockId: string
+        source: ShiftSource
+      }
+    }> = []
 
     for (const desired of desiredShifts) {
-      const key = buildShiftKey(desired.date, desired.startTime, desired.endTime)
+      const key = buildShiftKey(
+        desired.coverageBlockId,
+        desired.date,
+        desired.startTime,
+        desired.endTime,
+      )
       const existing = existingByKey.get(key)
 
       if (!existing) {
@@ -705,6 +829,8 @@ export class SchedulesService {
         existing.locationId !== desired.locationId ||
         existing.requiredCount !== desired.requiredCount ||
         existing.valuePerShift.toString() !== desired.valuePerShift.toString() ||
+        existing.specialty !== desired.specialty ||
+        existing.coverageBlockId !== desired.coverageBlockId ||
         existing.source !== desired.source
 
       if (shouldUpdate) {
@@ -714,6 +840,8 @@ export class SchedulesService {
             locationId: desired.locationId,
             requiredCount: desired.requiredCount,
             valuePerShift: desired.valuePerShift,
+            specialty: desired.specialty,
+            coverageBlockId: desired.coverageBlockId,
             source: desired.source,
           },
         })

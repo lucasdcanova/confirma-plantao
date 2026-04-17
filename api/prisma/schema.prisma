@@ -164,12 +164,6 @@ model Schedule {
   description    String?
   startDate      DateTime       @db.Date
   endDate        DateTime       @db.Date
-  coverageMode   ScheduleCoverageMode @default(FULL_DAY)
-  coverageStartTime String?
-  coverageEndTime String?
-  shiftDurationHours Int?
-  professionalsPerShift Int?
-  shiftValue     Int            @default(140000)
   requireSwapApproval Boolean   @default(true)
   geofenceLat    Float?
   geofenceLng    Float?
@@ -182,14 +176,37 @@ model Schedule {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime       @updatedAt
 
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  location     Location     @relation(fields: [locationId], references: [id])
-  shifts       Shift[]
+  organization    Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  location        Location                @relation(fields: [locationId], references: [id])
+  coverageBlocks  ScheduleCoverageBlock[]
+  shifts          Shift[]
 
   @@index([organizationId, status])
   @@index([locationId])
   @@index([startDate, endDate])
   @@map("schedules")
+}
+
+model ScheduleCoverageBlock {
+  id                    String               @id @default(cuid())
+  scheduleId            String
+  label                 String?
+  specialty             String?
+  coverageMode          ScheduleCoverageMode @default(FULL_DAY)
+  coverageStartTime     String?
+  coverageEndTime       String?
+  shiftDurationHours    Int
+  professionalsPerShift Int                  @default(1)
+  shiftValue            Int                  @default(140000)
+  orderIndex            Int                  @default(0)
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+
+  schedule Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  shifts   Shift[]
+
+  @@index([scheduleId])
+  @@map("schedule_coverage_blocks")
 }
 
 model ProfessionalInvite {
@@ -213,26 +230,29 @@ model ProfessionalInvite {
 }
 
 model Shift {
-  id            String   @id @default(cuid())
-  scheduleId    String
-  locationId    String
-  date          DateTime @db.Date
-  startTime     String
-  endTime       String
-  specialty     String?
-  requiredCount Int      @default(1)
-  valuePerShift Decimal  @db.Decimal(10, 2)
-  source        ShiftSource @default(EXTRA)
-  notes         String?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id              String   @id @default(cuid())
+  scheduleId      String
+  coverageBlockId String?
+  locationId      String
+  date            DateTime @db.Date
+  startTime       String
+  endTime         String
+  specialty       String?
+  requiredCount   Int      @default(1)
+  valuePerShift   Decimal  @db.Decimal(10, 2)
+  source          ShiftSource @default(EXTRA)
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
-  schedule      Schedule            @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
-  location      Location            @relation(fields: [locationId], references: [id])
+  schedule      Schedule               @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  coverageBlock ScheduleCoverageBlock? @relation(fields: [coverageBlockId], references: [id], onDelete: SetNull)
+  location      Location               @relation(fields: [locationId], references: [id])
   confirmations ShiftConfirmation[]
 
   @@index([scheduleId])
   @@index([scheduleId, source])
+  @@index([coverageBlockId])
   @@index([date])
   @@index([specialty])
   @@map("shifts")
