@@ -4,16 +4,17 @@ import {
   IsDateString,
   MinLength,
   MaxLength,
-  IsEnum,
-  Matches,
-  IsInt,
-  Min,
-  Max,
   IsBoolean,
   IsNumber,
+  IsInt,
+  Min,
+  IsArray,
+  ArrayMinSize,
+  ValidateNested,
 } from 'class-validator'
+import { Type } from 'class-transformer'
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger'
-import { ScheduleCoverageMode } from '@prisma/client'
+import { CoverageBlockDto } from './coverage-block.dto'
 
 export class CreateScheduleDto {
   @ApiProperty({ example: 'clx1abc123def456' })
@@ -41,40 +42,15 @@ export class CreateScheduleDto {
   @IsDateString()
   endDate?: string
 
-  @ApiPropertyOptional({ enum: ScheduleCoverageMode, default: ScheduleCoverageMode.FULL_DAY })
-  @IsOptional()
-  @IsEnum(ScheduleCoverageMode)
-  coverageMode?: ScheduleCoverageMode
-
-  @ApiPropertyOptional({ example: '07:00' })
-  @IsOptional()
-  @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: 'coverageStartTime inválido (HH:mm)' })
-  coverageStartTime?: string
-
-  @ApiPropertyOptional({ example: '19:00' })
-  @IsOptional()
-  @Matches(/^([01]\d|2[0-3]):([0-5]\d)$/, { message: 'coverageEndTime inválido (HH:mm)' })
-  coverageEndTime?: string
-
-  @ApiPropertyOptional({ example: 12, minimum: 1, maximum: 24 })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(24)
-  shiftDurationHours?: number
-
-  @ApiPropertyOptional({ example: 2, minimum: 1, maximum: 100 })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  @Max(100)
-  professionalsPerShift?: number
-
-  @ApiPropertyOptional({ example: 145000, description: 'Valor por plantão em centavos' })
-  @IsOptional()
-  @IsInt()
-  @Min(1)
-  shiftValue?: number
+  @ApiProperty({
+    type: [CoverageBlockDto],
+    description: 'Lista de coberturas/composições de plantão da escala (mínimo 1).',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ValidateNested({ each: true })
+  @Type(() => CoverageBlockDto)
+  coverageBlocks: CoverageBlockDto[]
 
   @ApiPropertyOptional({ example: true })
   @IsOptional()

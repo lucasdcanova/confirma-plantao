@@ -25,8 +25,10 @@ function dateKey(value: string) {
 
 function pickScheduleShiftValue(schedule?: ManagerSchedule | null) {
   if (!schedule) return undefined
-  if (!Number.isFinite(schedule.shiftValue) || schedule.shiftValue <= 0) return undefined
-  return schedule.shiftValue
+  const firstBlock = schedule.coverageBlocks?.[0]
+  if (!firstBlock) return undefined
+  if (!Number.isFinite(firstBlock.shiftValue) || firstBlock.shiftValue <= 0) return undefined
+  return firstBlock.shiftValue
 }
 
 function pickFallbackValue(value?: number) {

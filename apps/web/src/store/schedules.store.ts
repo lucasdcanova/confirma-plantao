@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type {
   Schedule,
+  ScheduleCoverageBlock,
   ScheduleCoverageMode,
   ScheduleStatus,
   Shift,
@@ -29,23 +30,30 @@ export interface ScheduleGeofenceConfig {
 export interface ManagerSchedule extends Schedule {
   extraShifts: ScheduleExtraShift[]
   requireSwapApproval: boolean
-  shiftValue: number
   geofence?: ScheduleGeofenceConfig
+  coverageBlocks: ScheduleCoverageBlock[]
 }
 
-export interface ScheduleEditorInput {
-  locationId: string
-  locationName?: string
-  shiftValue: number
-  title: string
-  description?: string
-  startDate: string
-  endDate: string
+export interface CoverageBlockEditorInput {
+  id?: string
+  label?: string
+  specialty?: string
   coverageMode: ScheduleCoverageMode
   coverageStartTime?: string
   coverageEndTime?: string
   shiftDurationHours: number
   professionalsPerShift: number
+  shiftValue: number
+}
+
+export interface ScheduleEditorInput {
+  locationId: string
+  locationName?: string
+  title: string
+  description?: string
+  startDate: string
+  endDate: string
+  coverageBlocks: CoverageBlockEditorInput[]
   status: ScheduleStatus
   publishedAt?: string
   requireSwapApproval: boolean
@@ -63,7 +71,6 @@ export interface ScheduleExtraShiftInput {
 
 interface SchedulesState {
   schedules: ManagerSchedule[]
-  /** True once the first successful fetch from the backend has completed. */
   hasFetched: boolean
   createSchedule: (input: ScheduleEditorInput) => ManagerSchedule
   updateSchedule: (id: string, input: ScheduleEditorInput) => ManagerSchedule
@@ -103,17 +110,17 @@ function timeToMinutes(value: string) {
   return hours * 60 + minutes
 }
 
-function normalizeCoverageMode(mode?: ScheduleCoverageMode): ScheduleCoverageMode {
+function normalizeCoverageMode(mode?: ScheduleCoverageMode | null): ScheduleCoverageMode {
   return mode === 'CUSTOM_WINDOW' ? 'CUSTOM_WINDOW' : 'FULL_DAY'
 }
 
 function normalizeCoverageTime(
-  value: string | undefined,
+  value: string | null | undefined,
   fallback: string,
   mode: ScheduleCoverageMode,
 ) {
   if (mode !== 'CUSTOM_WINDOW') return undefined
-  if (isValidTime(value)) return value
+  if (value && isValidTime(value)) return value
   return fallback
 }
 
@@ -142,17 +149,38 @@ function getCoverageDurationHours(
   return durationMinutes / 60
 }
 
-function normalizeShiftValue(value?: number, locationId?: string) {
+function normalizeShiftValue(value?: number) {
   if (Number.isFinite(value) && Number(value) > 0) {
     return Math.round(Number(value))
   }
-
   return DEFAULT_SHIFT_VALUE
+}
+
+function normalizeCoverageBlock(
+  block: Partial<ScheduleCoverageBlock>,
+  scheduleId: string,
+  idx: number,
+): ScheduleCoverageBlock {
+  const coverageMode = normalizeCoverageMode(block.coverageMode)
+  return {
+    id: block.id ?? `block-${Date.now().toString(36)}-${idx}`,
+    scheduleId: block.scheduleId ?? scheduleId,
+    label: block.label ?? null,
+    specialty: block.specialty ?? null,
+    coverageMode,
+    coverageStartTime: normalizeCoverageTime(block.coverageStartTime, '07:00', coverageMode),
+    coverageEndTime: normalizeCoverageTime(block.coverageEndTime, '19:00', coverageMode),
+    shiftDurationHours: normalizePositiveInteger(block.shiftDurationHours, 12),
+    professionalsPerShift: normalizePositiveInteger(block.professionalsPerShift, 1),
+    shiftValue: normalizeShiftValue(block.shiftValue),
+    orderIndex: Number.isFinite(block.orderIndex) ? Number(block.orderIndex) : idx,
+    createdAt: normalizeDate(block.createdAt),
+    updatedAt: normalizeDate(block.updatedAt),
+  }
 }
 
 function normalizeGeofence(
   geofence: Partial<ScheduleGeofenceConfig> | undefined,
-  _locationId?: string,
 ): ScheduleGeofenceConfig | undefined {
   const source = geofence
   if (!source) return undefined
@@ -169,9 +197,7 @@ function normalizeGeofence(
         ? Math.round(Number(source.radiusMeters))
         : 180,
     autoCheckInEnabled:
-      typeof source.autoCheckInEnabled === 'boolean'
-        ? source.autoCheckInEnabled
-        : false,
+      typeof source.autoCheckInEnabled === 'boolean' ? source.autoCheckInEnabled : false,
     label: source.label?.trim() || undefined,
   }
 }
@@ -238,6 +264,7 @@ function normalizeShift(
   return {
     id: shift.id ?? `shift-${Date.now().toString(36)}`,
     scheduleId: shift.scheduleId ?? fallbackScheduleId,
+    coverageBlockId: shift.coverageBlockId ?? null,
     locationId: shift.locationId ?? fallbackLocationId,
     date: normalizeDate(shift.date) ?? todayDate(),
     startTime: shift.startTime ?? '07:00',
@@ -259,10 +286,32 @@ function normalizeShift(
   }
 }
 
+function defaultCoverageBlock(scheduleId: string): ScheduleCoverageBlock {
+  return {
+    id: `block-${Date.now().toString(36)}-0`,
+    scheduleId,
+    label: null,
+    specialty: null,
+    coverageMode: 'FULL_DAY',
+    coverageStartTime: undefined,
+    coverageEndTime: undefined,
+    shiftDurationHours: 12,
+    professionalsPerShift: 1,
+    shiftValue: DEFAULT_SHIFT_VALUE,
+    orderIndex: 0,
+  }
+}
+
 function normalizeSchedule(schedule: Partial<ManagerSchedule>) {
   const locationId = schedule.locationId ?? 'loc-unknown'
-  const coverageMode = normalizeCoverageMode(schedule.coverageMode)
   const scheduleId = schedule.id ?? `schedule-${Date.now().toString(36)}`
+
+  const coverageBlocks =
+    schedule.coverageBlocks && schedule.coverageBlocks.length > 0
+      ? schedule.coverageBlocks
+          .map((block, idx) => normalizeCoverageBlock(block, scheduleId, idx))
+          .sort((a, b) => a.orderIndex - b.orderIndex)
+      : [defaultCoverageBlock(scheduleId)]
 
   const shifts = (schedule.shifts ?? []).map((shift) =>
     normalizeShift(shift, locationId, scheduleId),
@@ -297,11 +346,6 @@ function normalizeSchedule(schedule: Partial<ManagerSchedule>) {
     description: schedule.description ?? undefined,
     startDate: normalizeDate(schedule.startDate) ?? todayDate(),
     endDate: normalizeDate(schedule.endDate) ?? todayDate(),
-    coverageMode,
-    coverageStartTime: normalizeCoverageTime(schedule.coverageStartTime, '07:00', coverageMode),
-    coverageEndTime: normalizeCoverageTime(schedule.coverageEndTime, '19:00', coverageMode),
-    shiftDurationHours: normalizePositiveInteger(schedule.shiftDurationHours, 12),
-    professionalsPerShift: normalizePositiveInteger(schedule.professionalsPerShift, 1),
     publishedAt: normalizeDate(schedule.publishedAt),
     createdAt: normalizeDate(schedule.createdAt) ?? todayDate(),
     updatedAt: normalizeDate(schedule.updatedAt) ?? todayDate(),
@@ -310,13 +354,73 @@ function normalizeSchedule(schedule: Partial<ManagerSchedule>) {
     shifts,
     extraShifts,
     requireSwapApproval: schedule.requireSwapApproval ?? true,
-    shiftValue: normalizeShiftValue(schedule.shiftValue, locationId),
-    geofence: normalizeGeofence(schedule.geofence, locationId),
+    coverageBlocks,
+    geofence: normalizeGeofence(schedule.geofence),
   } satisfies ManagerSchedule
 }
 
 function withSortedSchedules(schedules: ManagerSchedule[]) {
   return [...schedules].sort((a, b) => b.startDate.localeCompare(a.startDate))
+}
+
+function validateCoverageBlock(block: CoverageBlockEditorInput, index: number) {
+  const label = `Bloco ${index + 1}${block.label ? ` (${block.label})` : ''}`
+
+  if (!Number.isFinite(block.shiftValue) || block.shiftValue <= 0) {
+    throw new Error(`${label}: informe um valor por plantão maior que zero.`)
+  }
+
+  const coverageMode = normalizeCoverageMode(block.coverageMode)
+  const coverageStartTime =
+    coverageMode === 'CUSTOM_WINDOW'
+      ? normalizeCoverageTime(block.coverageStartTime, '', coverageMode)
+      : undefined
+  const coverageEndTime =
+    coverageMode === 'CUSTOM_WINDOW'
+      ? normalizeCoverageTime(block.coverageEndTime, '', coverageMode)
+      : undefined
+
+  if (coverageMode === 'CUSTOM_WINDOW') {
+    if (!isValidTime(coverageStartTime)) {
+      throw new Error(`${label}: informe um horário de início válido.`)
+    }
+    if (!isValidTime(coverageEndTime)) {
+      throw new Error(`${label}: informe um horário de término válido.`)
+    }
+    if (coverageStartTime === coverageEndTime) {
+      throw new Error(`${label}: início e fim não podem ser iguais.`)
+    }
+  }
+
+  const shiftDurationHours = normalizePositiveInteger(block.shiftDurationHours, 0)
+  const professionalsPerShift = normalizePositiveInteger(block.professionalsPerShift, 0)
+
+  if (shiftDurationHours < 1) {
+    throw new Error(`${label}: informe a duração do plantão em horas.`)
+  }
+
+  if (professionalsPerShift < 1) {
+    throw new Error(`${label}: informe quantos médicos por plantão.`)
+  }
+
+  const coverageDurationHours = getCoverageDurationHours(
+    coverageMode,
+    coverageStartTime,
+    coverageEndTime,
+  )
+
+  if (!Number.isFinite(coverageDurationHours) || coverageDurationHours <= 0) {
+    throw new Error(`${label}: período de cobertura inválido.`)
+  }
+
+  if (shiftDurationHours > coverageDurationHours) {
+    throw new Error(`${label}: a duração do plantão não pode ser maior que a cobertura.`)
+  }
+
+  const shiftsPerPeriod = coverageDurationHours / shiftDurationHours
+  if (!Number.isInteger(shiftsPerPeriod)) {
+    throw new Error(`${label}: a duração deve dividir exatamente a cobertura (ex.: 24h/12h).`)
+  }
 }
 
 function validateInput(input: ScheduleEditorInput) {
@@ -336,59 +440,11 @@ function validateInput(input: ScheduleEditorInput) {
     throw new Error('A data de início não pode ser maior que a data final.')
   }
 
-  if (!Number.isFinite(input.shiftValue) || input.shiftValue <= 0) {
-    throw new Error('Informe um valor por plantão maior que zero.')
+  if (!Array.isArray(input.coverageBlocks) || input.coverageBlocks.length === 0) {
+    throw new Error('Adicione ao menos um bloco de cobertura.')
   }
 
-  const normalizedCoverageMode = normalizeCoverageMode(input.coverageMode)
-  const normalizedShiftDurationHours = normalizePositiveInteger(input.shiftDurationHours, 0)
-  const normalizedProfessionalsPerShift = normalizePositiveInteger(input.professionalsPerShift, 0)
-  const normalizedCoverageStartTime =
-    normalizedCoverageMode === 'CUSTOM_WINDOW'
-      ? normalizeCoverageTime(input.coverageStartTime, '', normalizedCoverageMode)
-      : undefined
-  const normalizedCoverageEndTime =
-    normalizedCoverageMode === 'CUSTOM_WINDOW'
-      ? normalizeCoverageTime(input.coverageEndTime, '', normalizedCoverageMode)
-      : undefined
-
-  if (normalizedCoverageMode === 'CUSTOM_WINDOW') {
-    if (!isValidTime(normalizedCoverageStartTime)) {
-      throw new Error('Informe um horário de início válido para o período da escala.')
-    }
-    if (!isValidTime(normalizedCoverageEndTime)) {
-      throw new Error('Informe um horário de término válido para o período da escala.')
-    }
-  }
-
-  if (!Number.isFinite(normalizedShiftDurationHours) || normalizedShiftDurationHours < 1) {
-    throw new Error('Informe uma duração de plantão válida em horas.')
-  }
-
-  if (!Number.isFinite(normalizedProfessionalsPerShift) || normalizedProfessionalsPerShift < 1) {
-    throw new Error('Informe quantos médicos por plantão são necessários.')
-  }
-
-  const coverageDurationHours = getCoverageDurationHours(
-    normalizedCoverageMode,
-    normalizedCoverageStartTime,
-    normalizedCoverageEndTime,
-  )
-
-  if (!Number.isFinite(coverageDurationHours) || coverageDurationHours <= 0) {
-    throw new Error('Período de cobertura inválido. Ajuste os horários da escala.')
-  }
-
-  if (normalizedShiftDurationHours > coverageDurationHours) {
-    throw new Error('A duração do plantão não pode ser maior que a janela de cobertura.')
-  }
-
-  const shiftsPerPeriod = coverageDurationHours / normalizedShiftDurationHours
-  if (!Number.isInteger(shiftsPerPeriod)) {
-    throw new Error(
-      'A duração do plantão deve dividir exatamente a cobertura selecionada (ex.: 24h/12h).',
-    )
-  }
+  input.coverageBlocks.forEach((block, index) => validateCoverageBlock(block, index))
 
   if (input.geofence) {
     if (!Number.isFinite(input.geofence.lat) || input.geofence.lat < -90 || input.geofence.lat > 90) {
@@ -430,7 +486,6 @@ function buildScheduleRecord(
   const normalizedPublishedAt =
     input.status === 'DRAFT' ? undefined : (normalizeDate(input.publishedAt) ?? todayDate())
   const normalizedLocationName = input.locationName?.trim()
-  const normalizedCoverageMode = normalizeCoverageMode(input.coverageMode)
 
   return normalizeSchedule({
     id: base.id,
@@ -442,24 +497,23 @@ function buildScheduleRecord(
           name: normalizedLocationName,
         }
       : undefined,
-    shiftValue: normalizeShiftValue(input.shiftValue, input.locationId),
     title: input.title.trim(),
     description: input.description?.trim() || undefined,
     startDate: normalizeDate(input.startDate) ?? todayDate(),
     endDate: normalizeDate(input.endDate) ?? todayDate(),
-    coverageMode: normalizedCoverageMode,
-    coverageStartTime: normalizeCoverageTime(
-      input.coverageStartTime,
-      '07:00',
-      normalizedCoverageMode,
-    ),
-    coverageEndTime: normalizeCoverageTime(
-      input.coverageEndTime,
-      '19:00',
-      normalizedCoverageMode,
-    ),
-    shiftDurationHours: normalizePositiveInteger(input.shiftDurationHours, 12),
-    professionalsPerShift: normalizePositiveInteger(input.professionalsPerShift, 1),
+    coverageBlocks: input.coverageBlocks.map((block, idx) => ({
+      id: block.id,
+      scheduleId: base.id,
+      label: block.label?.trim() || null,
+      specialty: block.specialty?.trim() || null,
+      coverageMode: normalizeCoverageMode(block.coverageMode),
+      coverageStartTime: block.coverageStartTime,
+      coverageEndTime: block.coverageEndTime,
+      shiftDurationHours: block.shiftDurationHours,
+      professionalsPerShift: block.professionalsPerShift,
+      shiftValue: block.shiftValue,
+      orderIndex: idx,
+    })),
     status: input.status,
     publishedAt: normalizedPublishedAt,
     createdAt: normalizeDate(base.createdAt) ?? todayDate(),
@@ -467,13 +521,12 @@ function buildScheduleRecord(
     extraShifts: base.extraShifts,
     requireSwapApproval: input.requireSwapApproval,
     shifts: base.shifts ?? [],
-    geofence: normalizeGeofence(input.geofence, input.locationId),
+    geofence: normalizeGeofence(input.geofence),
   })
 }
 
 export const useSchedulesStore = create<SchedulesState>()(
   (set, get) => ({
-    // Start empty and hydrate from backend.
     schedules: [],
     hasFetched: false,
 

@@ -175,7 +175,15 @@ export default function SchedulesPage() {
                           ? 'Contínua'
                           : formatDate(schedule.endDate)
                       }`
-                      const coverage = schedule.coverageMode === 'FULL_DAY' ? '24h' : 'Parcial'
+                      const coverageBlocks = schedule.coverageBlocks ?? []
+                      const coverage =
+                        coverageBlocks.length === 0
+                          ? '—'
+                          : coverageBlocks.length > 1
+                            ? `${coverageBlocks.length} coberturas`
+                            : coverageBlocks[0].coverageMode === 'FULL_DAY'
+                              ? '24h'
+                              : 'Parcial'
 
                       return (
                         <StaggerItem key={schedule.id}>

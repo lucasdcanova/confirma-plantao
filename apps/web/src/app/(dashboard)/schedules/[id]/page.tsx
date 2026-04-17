@@ -59,18 +59,24 @@ const GeofencePickerMap = dynamic(
   },
 )
 
-type ScheduleFormValues = {
-  title: string
-  description: string
-  locationId: string
-  shiftValue: string
-  startDate: string
-  endDate: string
+type CoverageBlockFormValues = {
+  id?: string
+  label: string
   coverageMode: ScheduleCoverageMode
   coverageStartTime: string
   coverageEndTime: string
   shiftDurationHours: string
   professionalsPerShift: string
+  shiftValue: string
+}
+
+type ScheduleFormValues = {
+  title: string
+  description: string
+  locationId: string
+  startDate: string
+  endDate: string
+  coverageBlocks: CoverageBlockFormValues[]
   status: ScheduleStatus
   publishedAt: string
   requireSwapApproval: boolean
@@ -134,19 +140,26 @@ function formatGeofenceCoverage(radiusMeters: number) {
   return `${Math.round(areaSquareMeters).toLocaleString('pt-BR')} m²`
 }
 
-function buildDefaultForm(defaultLocationId = ''): ScheduleFormValues {
+function buildDefaultCoverageBlock(): CoverageBlockFormValues {
   return {
-    title: '',
-    description: '',
-    locationId: defaultLocationId,
-    shiftValue: '1400,00',
-    startDate: '',
-    endDate: '',
+    label: '',
     coverageMode: 'FULL_DAY',
     coverageStartTime: '07:00',
     coverageEndTime: '19:00',
     shiftDurationHours: '12',
     professionalsPerShift: '1',
+    shiftValue: '1400,00',
+  }
+}
+
+function buildDefaultForm(defaultLocationId = ''): ScheduleFormValues {
+  return {
+    title: '',
+    description: '',
+    locationId: defaultLocationId,
+    startDate: '',
+    endDate: '',
+    coverageBlocks: [buildDefaultCoverageBlock()],
     status: 'DRAFT',
     publishedAt: '',
     requireSwapApproval: true,
@@ -171,14 +184,18 @@ function toFormValues(input: {
   title: string
   description?: string
   locationId: string
-  shiftValue: number
   startDate: string
   endDate?: string
-  coverageMode?: ScheduleCoverageMode
-  coverageStartTime?: string
-  coverageEndTime?: string
-  shiftDurationHours?: number
-  professionalsPerShift?: number
+  coverageBlocks?: Array<{
+    id: string
+    label?: string | null
+    coverageMode: ScheduleCoverageMode
+    coverageStartTime?: string | null
+    coverageEndTime?: string | null
+    shiftDurationHours: number
+    professionalsPerShift: number
+    shiftValue: number
+  }>
   status: ScheduleStatus
   publishedAt?: string
   requireSwapApproval: boolean
@@ -190,18 +207,27 @@ function toFormValues(input: {
     label?: string
   }
 }) {
+  const mappedBlocks: CoverageBlockFormValues[] =
+    input.coverageBlocks && input.coverageBlocks.length > 0
+      ? input.coverageBlocks.map((block) => ({
+          id: block.id,
+          label: block.label ?? '',
+          coverageMode: block.coverageMode ?? 'FULL_DAY',
+          coverageStartTime: block.coverageStartTime ?? '07:00',
+          coverageEndTime: block.coverageEndTime ?? '19:00',
+          shiftDurationHours: String(block.shiftDurationHours ?? 12),
+          professionalsPerShift: String(block.professionalsPerShift ?? 1),
+          shiftValue: ((block.shiftValue ?? 140000) / 100).toFixed(2).replace('.', ','),
+        }))
+      : [buildDefaultCoverageBlock()]
+
   return {
     title: input.title,
     description: input.description ?? '',
     locationId: input.locationId,
-    shiftValue: (input.shiftValue / 100).toFixed(2).replace('.', ','),
     startDate: input.startDate.slice(0, 10),
     endDate: isOpenEndedSchedule(input.endDate) ? '' : input.endDate?.slice(0, 10) ?? '',
-    coverageMode: input.coverageMode ?? 'FULL_DAY',
-    coverageStartTime: input.coverageStartTime ?? '07:00',
-    coverageEndTime: input.coverageEndTime ?? '19:00',
-    shiftDurationHours: String(input.shiftDurationHours ?? 12),
-    professionalsPerShift: String(input.professionalsPerShift ?? 1),
+    coverageBlocks: mappedBlocks,
     status: input.status,
     publishedAt: input.publishedAt?.slice(0, 10) ?? '',
     requireSwapApproval: input.requireSwapApproval,
@@ -405,35 +431,6 @@ export default function ScheduleDetailsPage() {
     : 'Edite todos os dados operacionais desta escala'
 
   const formTitle = isCreateMode ? 'Nova Escala Mensal' : 'Edição Completa da Escala'
-  const parsedShiftValue = parseCurrencyToCents(form.shiftValue)
-  const parsedShiftDurationHours = Number(form.shiftDurationHours)
-  const parsedProfessionalsPerShift = Number(form.professionalsPerShift)
-  const coverageDurationHours = getCoverageDurationHours(
-    form.coverageMode,
-    form.coverageStartTime,
-    form.coverageEndTime,
-  )
-  const shiftsPerCoveragePeriod =
-    Number.isFinite(coverageDurationHours) &&
-    Number.isFinite(parsedShiftDurationHours) &&
-    parsedShiftDurationHours > 0
-      ? coverageDurationHours / parsedShiftDurationHours
-      : Number.NaN
-  const doctorsPerCoveragePeriod =
-    Number.isFinite(shiftsPerCoveragePeriod) &&
-    Number.isFinite(parsedProfessionalsPerShift) &&
-    parsedProfessionalsPerShift > 0
-      ? shiftsPerCoveragePeriod * parsedProfessionalsPerShift
-      : Number.NaN
-  const shiftsPerDay =
-    form.coverageMode === 'FULL_DAY'
-      ? shiftsPerCoveragePeriod
-      : Number.NaN
-  const doctorsPerDay =
-    form.coverageMode === 'FULL_DAY' &&
-    Number.isFinite(doctorsPerCoveragePeriod)
-      ? doctorsPerCoveragePeriod
-      : Number.NaN
   const parsedGeofenceLat = Number(form.geofenceLat)
   const parsedGeofenceLng = Number(form.geofenceLng)
   const parsedGeofenceRadius = Number(form.geofenceRadiusMeters)
@@ -522,48 +519,61 @@ export default function ScheduleDetailsPage() {
       return 'A data de início não pode ser maior que a data final.'
     }
 
-    if (!Number.isFinite(parsedShiftValue) || parsedShiftValue <= 0) {
-      return 'Informe um valor por plantão válido e maior que zero.'
+    if (form.coverageBlocks.length === 0) {
+      return 'Adicione ao menos um bloco de cobertura.'
     }
 
-    if (!Number.isFinite(parsedShiftDurationHours) || parsedShiftDurationHours < 1) {
-      return 'Informe a duração de cada plantão (em horas).'
-    }
+    for (let i = 0; i < form.coverageBlocks.length; i++) {
+      const block = form.coverageBlocks[i]
+      const labelHint = block.label ? ` (${block.label})` : ''
+      const prefix = `Bloco ${i + 1}${labelHint}:`
 
-    if (!Number.isInteger(parsedShiftDurationHours)) {
-      return 'A duração do plantão deve ser um número inteiro de horas.'
-    }
+      const shiftValueCents = parseCurrencyToCents(block.shiftValue)
+      const shiftDurationHours = Number(block.shiftDurationHours)
+      const professionalsPerShift = Number(block.professionalsPerShift)
 
-    if (!Number.isFinite(parsedProfessionalsPerShift) || parsedProfessionalsPerShift < 1) {
-      return 'Informe a quantidade de médicos por plantão.'
-    }
-
-    if (!Number.isInteger(parsedProfessionalsPerShift)) {
-      return 'A quantidade de médicos por plantão deve ser um número inteiro.'
-    }
-
-    if (form.coverageMode === 'CUSTOM_WINDOW') {
-      if (!isValidTime(form.coverageStartTime)) {
-        return 'Informe o horário inicial do período de cobertura.'
+      if (!Number.isFinite(shiftValueCents) || shiftValueCents <= 0) {
+        return `${prefix} informe um valor por plantão válido.`
       }
-      if (!isValidTime(form.coverageEndTime)) {
-        return 'Informe o horário final do período de cobertura.'
+
+      if (!Number.isInteger(shiftDurationHours) || shiftDurationHours < 1) {
+        return `${prefix} informe uma duração de plantão válida (inteiro em horas).`
       }
-      if (form.coverageStartTime === form.coverageEndTime) {
-        return 'Em período específico, início e fim não podem ser iguais.'
+
+      if (!Number.isInteger(professionalsPerShift) || professionalsPerShift < 1) {
+        return `${prefix} informe quantos médicos por plantão (inteiro ≥ 1).`
       }
-    }
 
-    if (!Number.isFinite(coverageDurationHours) || coverageDurationHours <= 0) {
-      return 'A cobertura configurada é inválida. Revise horários e duração.'
-    }
+      if (block.coverageMode === 'CUSTOM_WINDOW') {
+        if (!isValidTime(block.coverageStartTime)) {
+          return `${prefix} informe o horário inicial da cobertura.`
+        }
+        if (!isValidTime(block.coverageEndTime)) {
+          return `${prefix} informe o horário final da cobertura.`
+        }
+        if (block.coverageStartTime === block.coverageEndTime) {
+          return `${prefix} início e fim da cobertura não podem ser iguais.`
+        }
+      }
 
-    if (parsedShiftDurationHours > coverageDurationHours) {
-      return 'A duração do plantão não pode ser maior do que a cobertura definida.'
-    }
+      const blockCoverageHours = getCoverageDurationHours(
+        block.coverageMode,
+        block.coverageStartTime,
+        block.coverageEndTime,
+      )
 
-    if (!Number.isFinite(shiftsPerCoveragePeriod) || !Number.isInteger(shiftsPerCoveragePeriod)) {
-      return 'A duração do plantão deve dividir exatamente a cobertura (ex.: 24h com plantão de 12h).'
+      if (!Number.isFinite(blockCoverageHours) || blockCoverageHours <= 0) {
+        return `${prefix} cobertura inválida. Revise horários e duração.`
+      }
+
+      if (shiftDurationHours > blockCoverageHours) {
+        return `${prefix} a duração do plantão não pode ser maior que a cobertura.`
+      }
+
+      const shiftsPerPeriod = blockCoverageHours / shiftDurationHours
+      if (!Number.isInteger(shiftsPerPeriod)) {
+        return `${prefix} a duração deve dividir exatamente a cobertura (ex.: 24h com plantão de 12h).`
+      }
     }
 
     const hasAnyGeofenceField =
@@ -603,20 +613,28 @@ export default function ScheduleDetailsPage() {
       return
     }
 
+    const normalizedBlocks = form.coverageBlocks.map((block, idx) => ({
+      id: block.id,
+      label: block.label.trim() || undefined,
+      coverageMode: block.coverageMode,
+      coverageStartTime:
+        block.coverageMode === 'CUSTOM_WINDOW' ? block.coverageStartTime : undefined,
+      coverageEndTime:
+        block.coverageMode === 'CUSTOM_WINDOW' ? block.coverageEndTime : undefined,
+      shiftDurationHours: Math.round(Number(block.shiftDurationHours)),
+      professionalsPerShift: Math.round(Number(block.professionalsPerShift)),
+      shiftValue: parseCurrencyToCents(block.shiftValue),
+      orderIndex: idx,
+    }))
+
     const payload: ScheduleEditorInput = {
       title: form.title,
       description: form.description,
       locationId: form.locationId,
       locationName: selectedLocation?.name,
-      shiftValue: parsedShiftValue,
       startDate: form.startDate,
       endDate: form.openEnded ? OPEN_ENDED_SCHEDULE_END_DATE : form.endDate,
-      coverageMode: form.coverageMode,
-      coverageStartTime:
-        form.coverageMode === 'CUSTOM_WINDOW' ? form.coverageStartTime : undefined,
-      coverageEndTime: form.coverageMode === 'CUSTOM_WINDOW' ? form.coverageEndTime : undefined,
-      shiftDurationHours: Math.round(parsedShiftDurationHours),
-      professionalsPerShift: Math.round(parsedProfessionalsPerShift),
+      coverageBlocks: normalizedBlocks,
       status: form.status,
       publishedAt: canEditPublishedAt ? form.publishedAt || undefined : undefined,
       requireSwapApproval: form.requireSwapApproval,
@@ -646,12 +664,7 @@ export default function ScheduleDetailsPage() {
         locationId: payload.locationId,
         startDate: payload.startDate,
         endDate: payload.endDate,
-        coverageMode: payload.coverageMode,
-        coverageStartTime: payload.coverageStartTime,
-        coverageEndTime: payload.coverageEndTime,
-        shiftDurationHours: payload.shiftDurationHours,
-        professionalsPerShift: payload.professionalsPerShift,
-        shiftValue: payload.shiftValue,
+        coverageBlocks: payload.coverageBlocks,
         status: payload.status,
         requireSwapApproval: payload.requireSwapApproval,
         geofenceLat: payload.geofence?.lat,
@@ -950,7 +963,7 @@ export default function ScheduleDetailsPage() {
           endTime: extraShiftForm.endTime,
           requiredCount: Number(extraShiftForm.requiredCount),
           notes: extraShiftForm.notes?.trim() || undefined,
-          valuePerShift: String(schedule.shiftValue ?? 0),
+          valuePerShift: String(schedule.coverageBlocks?.[0]?.shiftValue ?? 0),
         },
       })
 
@@ -1205,137 +1218,223 @@ export default function ScheduleDetailsPage() {
                     </div>
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="schedule-shift-value">Valor por plantão (R$)</Label>
-                    <Input
-                      id="schedule-shift-value"
-                      value={form.shiftValue}
-                      onChange={(event) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          shiftValue: event.target.value,
-                        }))
-                      }
-                      placeholder="1400,00"
-                    />
-                    <p className="text-muted-foreground text-xs">
-                      Este valor alimenta os relatórios financeiros do gestor e os relatórios de
-                      ganhos dos médicos vinculados à escala.
-                    </p>
-                  </div>
-
-                  <div className="border-border bg-background space-y-3 rounded-xl border p-4">
-                    <div>
-                      <p className="text-foreground text-sm font-medium">
-                        Cobertura e composição dos plantões
-                      </p>
-                      <p className="text-muted-foreground mt-1 text-xs">
-                        Defina se a escala cobre 24h ou um período específico, a duração de cada
-                        plantão e quantos médicos ficam por plantão.
-                      </p>
-                    </div>
-
-                    <div className="space-y-2">
-                      <Label htmlFor="schedule-coverage-mode">Modelo de cobertura</Label>
-                      <select
-                        id="schedule-coverage-mode"
-                        value={form.coverageMode}
-                        onChange={(event) =>
+                  <div className="border-border bg-background space-y-4 rounded-xl border p-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <p className="text-foreground text-sm font-medium">
+                          Coberturas e composição dos plantões
+                        </p>
+                        <p className="text-muted-foreground mt-1 text-xs">
+                          Adicione um ou mais blocos — cada um define horário, duração, número de médicos e valor do plantão. Útil para escalas com diurno/noturno ou múltiplas equipes.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="gap-1"
+                        onClick={() =>
                           setForm((prev) => ({
                             ...prev,
-                            coverageMode: event.target.value as ScheduleCoverageMode,
+                            coverageBlocks: [...prev.coverageBlocks, buildDefaultCoverageBlock()],
                           }))
                         }
-                        className="border-input bg-card text-foreground shadow-card focus-visible:ring-ring focus-visible:ring-offset-background h-10 w-full rounded-md border px-3 text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
                       >
-                        {COVERAGE_MODE_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                        <Plus className="h-4 w-4" />
+                        Adicionar cobertura
+                      </Button>
                     </div>
 
-                    {form.coverageMode === 'CUSTOM_WINDOW' && (
-                      <div className="grid gap-3 md:grid-cols-2">
-                        <div className="space-y-1.5">
-                          <Label htmlFor="schedule-coverage-start">Início da cobertura</Label>
-                          <Input
-                            id="schedule-coverage-start"
-                            type="time"
-                            value={form.coverageStartTime}
-                            onChange={(event) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                coverageStartTime: event.target.value,
-                              }))
-                            }
-                          />
-                        </div>
-                        <div className="space-y-1.5">
-                          <Label htmlFor="schedule-coverage-end">Fim da cobertura</Label>
-                          <Input
-                            id="schedule-coverage-end"
-                            type="time"
-                            value={form.coverageEndTime}
-                            onChange={(event) =>
-                              setForm((prev) => ({
-                                ...prev,
-                                coverageEndTime: event.target.value,
-                              }))
-                            }
-                          />
-                        </div>
-                      </div>
-                    )}
+                    <div className="space-y-3">
+                      {form.coverageBlocks.map((block, blockIndex) => {
+                        const blockCoverageHours = getCoverageDurationHours(
+                          block.coverageMode,
+                          block.coverageStartTime,
+                          block.coverageEndTime,
+                        )
+                        const blockShiftDurationHours = Number(block.shiftDurationHours)
+                        const blockProfessionalsPerShift = Number(block.professionalsPerShift)
+                        const blockShiftsPerPeriod =
+                          Number.isFinite(blockCoverageHours) &&
+                          Number.isFinite(blockShiftDurationHours) &&
+                          blockShiftDurationHours > 0
+                            ? blockCoverageHours / blockShiftDurationHours
+                            : Number.NaN
+                        const blockDoctorsPerPeriod =
+                          Number.isFinite(blockShiftsPerPeriod) &&
+                          Number.isFinite(blockProfessionalsPerShift) &&
+                          blockProfessionalsPerShift > 0
+                            ? blockShiftsPerPeriod * blockProfessionalsPerShift
+                            : Number.NaN
 
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label htmlFor="schedule-shift-duration-hours">Duração de cada plantão (h)</Label>
-                        <Input
-                          id="schedule-shift-duration-hours"
-                          type="number"
-                          min={1}
-                          step={1}
-                          value={form.shiftDurationHours}
-                          onChange={(event) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              shiftDurationHours: event.target.value,
-                            }))
-                          }
-                          placeholder="12"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label htmlFor="schedule-professionals-per-shift">Médicos por plantão</Label>
-                        <Input
-                          id="schedule-professionals-per-shift"
-                          type="number"
-                          min={1}
-                          step={1}
-                          value={form.professionalsPerShift}
-                          onChange={(event) =>
-                            setForm((prev) => ({
-                              ...prev,
-                              professionalsPerShift: event.target.value,
-                            }))
-                          }
-                          placeholder="2"
-                        />
-                      </div>
-                    </div>
+                        const updateBlock = (
+                          partial: Partial<CoverageBlockFormValues>,
+                        ) =>
+                          setForm((prev) => ({
+                            ...prev,
+                            coverageBlocks: prev.coverageBlocks.map((item, idx) =>
+                              idx === blockIndex ? { ...item, ...partial } : item,
+                            ),
+                          }))
 
-                    <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                      <p className="text-foreground text-sm font-medium">Prévia operacional</p>
-                      <p className="text-muted-foreground mt-1 text-xs">
-                        {Number.isInteger(shiftsPerCoveragePeriod) &&
-                        Number.isFinite(doctorsPerCoveragePeriod)
-                          ? form.coverageMode === 'FULL_DAY'
-                            ? `${shiftsPerDay.toFixed(0)} plantão(ões)/dia · ${doctorsPerDay.toFixed(0)} médico(s)/dia`
-                            : `${shiftsPerCoveragePeriod.toFixed(0)} plantão(ões) no período · ${doctorsPerCoveragePeriod.toFixed(0)} médico(s) no período`
-                          : 'Ajuste a cobertura e a duração para gerar uma divisão exata de plantões.'}
-                      </p>
+                        const removeBlock = () =>
+                          setForm((prev) => ({
+                            ...prev,
+                            coverageBlocks:
+                              prev.coverageBlocks.length > 1
+                                ? prev.coverageBlocks.filter((_, idx) => idx !== blockIndex)
+                                : prev.coverageBlocks,
+                          }))
+
+                        return (
+                          <div
+                            key={block.id ?? `draft-${blockIndex}`}
+                            className="border-border bg-card/50 shadow-card space-y-3 rounded-xl border p-4"
+                          >
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div className="flex-1">
+                                <Label
+                                  htmlFor={`block-${blockIndex}-label`}
+                                  className="text-xs uppercase tracking-wide text-muted-foreground"
+                                >
+                                  Bloco {blockIndex + 1}
+                                </Label>
+                                <Input
+                                  id={`block-${blockIndex}-label`}
+                                  value={block.label}
+                                  onChange={(event) => updateBlock({ label: event.target.value })}
+                                  placeholder="Ex.: UTI Adulto · Diurno"
+                                  className="mt-1"
+                                />
+                              </div>
+                              {form.coverageBlocks.length > 1 && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                                  onClick={removeBlock}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                  Remover
+                                </Button>
+                              )}
+                            </div>
+
+                            <div className="space-y-1.5">
+                              <Label htmlFor={`block-${blockIndex}-mode`}>
+                                Modelo de cobertura
+                              </Label>
+                              <select
+                                id={`block-${blockIndex}-mode`}
+                                value={block.coverageMode}
+                                onChange={(event) =>
+                                  updateBlock({
+                                    coverageMode: event.target.value as ScheduleCoverageMode,
+                                  })
+                                }
+                                className="border-input bg-card text-foreground shadow-card focus-visible:ring-ring focus-visible:ring-offset-background h-10 w-full rounded-md border px-3 text-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2"
+                              >
+                                {COVERAGE_MODE_OPTIONS.map((option) => (
+                                  <option key={option.value} value={option.value}>
+                                    {option.label}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            {block.coverageMode === 'CUSTOM_WINDOW' && (
+                              <div className="grid gap-3 md:grid-cols-2">
+                                <div className="space-y-1.5">
+                                  <Label htmlFor={`block-${blockIndex}-start`}>
+                                    Início da cobertura
+                                  </Label>
+                                  <Input
+                                    id={`block-${blockIndex}-start`}
+                                    type="time"
+                                    value={block.coverageStartTime}
+                                    onChange={(event) =>
+                                      updateBlock({ coverageStartTime: event.target.value })
+                                    }
+                                  />
+                                </div>
+                                <div className="space-y-1.5">
+                                  <Label htmlFor={`block-${blockIndex}-end`}>
+                                    Fim da cobertura
+                                  </Label>
+                                  <Input
+                                    id={`block-${blockIndex}-end`}
+                                    type="time"
+                                    value={block.coverageEndTime}
+                                    onChange={(event) =>
+                                      updateBlock({ coverageEndTime: event.target.value })
+                                    }
+                                  />
+                                </div>
+                              </div>
+                            )}
+
+                            <div className="grid gap-3 md:grid-cols-3">
+                              <div className="space-y-1.5">
+                                <Label htmlFor={`block-${blockIndex}-duration`}>
+                                  Duração (h)
+                                </Label>
+                                <Input
+                                  id={`block-${blockIndex}-duration`}
+                                  type="number"
+                                  min={1}
+                                  step={1}
+                                  value={block.shiftDurationHours}
+                                  onChange={(event) =>
+                                    updateBlock({ shiftDurationHours: event.target.value })
+                                  }
+                                  placeholder="12"
+                                />
+                              </div>
+                              <div className="space-y-1.5">
+                                <Label htmlFor={`block-${blockIndex}-doctors`}>
+                                  Médicos / plantão
+                                </Label>
+                                <Input
+                                  id={`block-${blockIndex}-doctors`}
+                                  type="number"
+                                  min={1}
+                                  step={1}
+                                  value={block.professionalsPerShift}
+                                  onChange={(event) =>
+                                    updateBlock({ professionalsPerShift: event.target.value })
+                                  }
+                                  placeholder="2"
+                                />
+                              </div>
+                              <div className="space-y-1.5">
+                                <Label htmlFor={`block-${blockIndex}-value`}>
+                                  Valor por plantão (R$)
+                                </Label>
+                                <Input
+                                  id={`block-${blockIndex}-value`}
+                                  value={block.shiftValue}
+                                  onChange={(event) =>
+                                    updateBlock({ shiftValue: event.target.value })
+                                  }
+                                  placeholder="1400,00"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-800 dark:bg-slate-900/50">
+                              <p className="text-muted-foreground text-xs">
+                                {Number.isInteger(blockShiftsPerPeriod) &&
+                                Number.isFinite(blockDoctorsPerPeriod)
+                                  ? block.coverageMode === 'FULL_DAY'
+                                    ? `${blockShiftsPerPeriod.toFixed(0)} plantão(ões)/dia · ${blockDoctorsPerPeriod.toFixed(0)} médico(s)/dia`
+                                    : `${blockShiftsPerPeriod.toFixed(0)} plantão(ões) no período · ${blockDoctorsPerPeriod.toFixed(0)} médico(s) no período`
+                                  : 'Ajuste a cobertura e a duração para gerar uma divisão exata de plantões.'}
+                              </p>
+                            </div>
+                          </div>
+                        )
+                      })}
                     </div>
                   </div>
 
