@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { usePathname } from 'next/navigation'
 import { cn } from '@/lib/utils'
@@ -12,16 +13,25 @@ interface RouteTransitionProps {
 export function RouteTransition({ children, className }: RouteTransitionProps) {
   const pathname = usePathname()
   const reduceMotion = useReducedMotion()
+  const previousPathname = useRef(pathname)
+  const [hasNavigated, setHasNavigated] = useState(false)
+
+  useEffect(() => {
+    if (previousPathname.current !== pathname) {
+      setHasNavigated(true)
+      previousPathname.current = pathname
+    }
+  }, [pathname])
 
   if (reduceMotion) {
-    return <div className={className}>{children}</div>
+    return <div className={cn('route-transition-frame', className)}>{children}</div>
   }
 
   return (
     <AnimatePresence mode="wait" initial={false}>
       <motion.div
         key={pathname}
-        initial={{ opacity: 0, y: 14, scale: 0.996, filter: 'blur(6px)' }}
+        initial={hasNavigated ? { opacity: 0, y: 14, scale: 0.996, filter: 'blur(6px)' } : false}
         animate={{
           opacity: 1,
           y: 0,
