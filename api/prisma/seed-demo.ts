@@ -87,12 +87,17 @@ async function main() {
 
   // 3. Gestor (upsert por email)
   const manager = await prisma.user.upsert({
-    where: { email: 'medico@demo.com' },
-    update: { passwordHash, emailVerified: true, organizationId: org.id },
+    where: { email: 'gestor@demo.com' },
+    update: {
+      passwordHash,
+      emailVerified: true,
+      organizationId: org.id,
+      role: 'ADMIN',
+    },
     create: {
       organizationId: org.id,
       name: 'Dr. João Silva',
-      email: 'medico@demo.com',
+      email: 'gestor@demo.com',
       passwordHash,
       role: 'ADMIN',
       emailVerified: true,
@@ -101,6 +106,12 @@ async function main() {
 
   // 4. Profissionais
   const professionalsData = [
+    {
+      email: 'medico@demo.com',
+      name: 'Dra. Ana Costa',
+      crm: 'CRM/SP 123456',
+      specialty: 'Medicina de Emergência',
+    },
     {
       email: 'ana.costa@demo.confirmaplantao.com.br',
       name: 'Dra. Ana Costa',
@@ -131,7 +142,15 @@ async function main() {
     professionalsData.map((p) =>
       prisma.user.upsert({
         where: { email: p.email },
-        update: { passwordHash, emailVerified: true, organizationId: org.id },
+        update: {
+          passwordHash,
+          emailVerified: true,
+          organizationId: org.id,
+          role: 'PROFESSIONAL',
+          crm: p.crm,
+          specialty: p.specialty,
+          name: p.name,
+        },
         create: {
           organizationId: org.id,
           name: p.name,
@@ -237,8 +256,9 @@ async function main() {
   console.log('✅ Seed demo concluído (sem destruir dados existentes)')
   console.log('')
   console.log('📋 Credenciais para screenshots:')
-  console.log(`  Gestor:       medico@demo.com                                  / Senha@123`)
-  console.log(`  Profissional: ana.costa@demo.confirmaplantao.com.br            / Senha@123`)
+  console.log(`  Gestor (ADMIN):  gestor@demo.com                                / Senha@123`)
+  console.log(`  Profissional:    medico@demo.com                                / Senha@123`)
+  console.log(`  Profissional:    ana.costa@demo.confirmaplantao.com.br          / Senha@123`)
   console.log(`  Profissional: carlos.mendes@demo.confirmaplantao.com.br        / Senha@123`)
   console.log(`  Profissional: maria.santos@demo.confirmaplantao.com.br         / Senha@123`)
   console.log(`  Profissional: pedro.oliveira@demo.confirmaplantao.com.br       / Senha@123`)
