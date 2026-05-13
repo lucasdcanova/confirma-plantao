@@ -20,6 +20,19 @@ import { usePreloadDoctorData } from '@/hooks/use-preload-doctor'
 import { useAuthStore } from '@/store/auth.store'
 import { useUIStore } from '@/store/ui.store'
 
+// Retorna "Dra. Ana" / "Dr. Carlos" / "Ana" preservando o título profissional.
+// O split antigo retornava apenas "Dra." quando o nome comecava com titulo.
+function firstNameWithTitle(fullName?: string | null): string {
+  if (!fullName) return ''
+  const parts = fullName.trim().split(/\s+/).filter(Boolean)
+  if (parts.length === 0) return ''
+  const titleRegex = /^(dr|dra|enf|enfa|sr|sra)\.?$/i
+  if (titleRegex.test(parts[0]!) && parts.length > 1) {
+    return `${parts[0]} ${parts[1]}`
+  }
+  return parts[0]!
+}
+
 // Bottom nav shows max 5 items on mobile
 const mobileNavItems: BottomNavItem[] = [
   { href: '/doctor', label: 'Resumo', icon: Activity },
@@ -94,7 +107,7 @@ export default function DoctorLayout({ children }: { children: React.ReactNode }
                 <div className="lg:hidden">
                   <p className="text-foreground text-xs font-medium leading-tight">Olá,</p>
                   <p className="text-muted-foreground text-[10px] leading-tight">
-                    {user.name?.split(' ')[0]}
+                    {firstNameWithTitle(user.name)}
                   </p>
                 </div>
               </div>
