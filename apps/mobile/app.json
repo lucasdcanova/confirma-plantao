@@ -13,13 +13,15 @@
       "backgroundColor": "#09090f"
     },
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.confirmaplantao.app",
       "config": {
         "usesNonExemptEncryption": false
       },
       "infoPlist": {
-        "NSFaceIDUsageDescription": "Use Face ID para autenticar no CONFIRMA PLANTÃO"
+        "NSFaceIDUsageDescription": "Use Face ID para autenticar no CONFIRMA PLANTÃO",
+        "CFBundleDevelopmentRegion": "pt-BR",
+        "CFBundleLocalizations": ["pt-BR"]
       }
     },
     "android": {
