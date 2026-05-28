@@ -1,12 +1,60 @@
 # CONFIRMA PLANTAO
 
-Plataforma de gestao de escalas e confirmacao de plantoes medicos, com foco em operacao hospitalar, cobertura em tempo real, rastreabilidade e visao financeira.
+> Hospital shift scheduling and 1-click confirmation. Replaces spreadsheets and WhatsApp threads with a structured platform — managers publish schedules, professionals confirm shifts in one tap, and the institution gets real-time coverage, audit trail and financial visibility.
 
-Este repositorio e um monorepo com 4 frentes principais:
-- `apps/web` -> aplicacao web + PWA (Next.js)
-- `apps/mobile` -> app Expo (hoje como shell nativo com WebView apontando para o PWA)
-- `api` -> backend NestJS + Prisma + PostgreSQL
-- `packages/shared` -> tipos e constantes compartilhadas
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![Web](https://img.shields.io/badge/web-plantaosync.com-0a7cff)](https://plantaosync.com)
+[![iOS App](https://img.shields.io/badge/App%20Store-id6759580953-000000?logo=apple)](https://apps.apple.com/app/id6759580953)
+[![Stack](https://img.shields.io/badge/stack-Turborepo%20%E2%80%A2%20Next.js%2014%20%E2%80%A2%20NestJS%2010%20%E2%80%A2%20Prisma-2D3748)](#arquitetura-do-repositorio)
+
+**Status**: in production at [plantaosync.com](https://plantaosync.com) and on the App Store ([id6759580953](https://apps.apple.com/app/id6759580953)).
+
+## Problema que resolve
+
+Plantoes hospitalares no Brasil ainda sao coordenados por planilha + WhatsApp. Isso gera:
+
+- escalas publicadas em PDF que ficam desatualizadas no mesmo dia
+- confirmacoes perdidas em grupos de mensagem, sem rastreio
+- conflito de horario detectado tarde demais
+- nenhuma visao agregada de ocupacao, custo por setor ou horas trabalhadas
+
+CONFIRMA PLANTAO substitui esse fluxo por: escala publicada estruturada -> notificacao push para o profissional -> confirmacao em 1 toque -> registro auditavel + impacto financeiro automatico.
+
+## Monorepo
+
+Este repositorio e um monorepo Turborepo + pnpm com 4 frentes principais:
+
+- `apps/web` -> aplicacao web + PWA (Next.js 14, App Router)
+- `apps/mobile` -> app Expo (shell nativo com WebView apontando para o PWA)
+- `api` -> backend NestJS 10 + Prisma + PostgreSQL
+- `packages/shared` -> tipos e constantes compartilhadas (workspace `@agendaplantao/shared`)
+
+## Stack (verificada)
+
+| Camada | Tecnologia |
+| --- | --- |
+| Orquestracao monorepo | Turborepo 2 + pnpm 10 workspaces |
+| Web / PWA | Next.js 14 (App Router), React 18, Tailwind, Radix UI, TanStack Query, Zustand, `next-pwa` |
+| Mobile | Expo SDK 51, React Native 0.74, Expo Router, `react-native-webview` |
+| API | NestJS 10, Prisma 6, PostgreSQL (Neon em prod), Socket.IO |
+| Async / push | BullMQ + Redis (Upstash), Firebase Admin (FCM), `@nestjs/schedule` |
+| Storage | AWS S3 / Cloudflare R2 (uploads + URLs assinadas) |
+| Pagamento | Stripe (checkout / assinaturas) |
+| Auth | JWT (access + refresh em cookie httpOnly), `passport-jwt`, `bcryptjs`, TOTP (`speakeasy`) |
+| Hosting | Render (web + api), Vercel/Railway opcionais via Actions |
+
+> Componentes opcionais (Firebase, R2, Stripe) sao carregados conditionally — a API sobe sem eles, apenas com os modulos correspondentes desativados.
+
+## Quick start
+
+```bash
+pnpm install
+docker compose up -d            # Postgres + Redis locais
+pnpm db:migrate && pnpm db:seed
+pnpm dev                        # web :3002 · api :3001
+```
+
+Para o detalhe completo de variaveis de ambiente, ver [Setup local](#setup-local) abaixo.
 
 ## Escopo funcional
 
@@ -328,9 +376,11 @@ Workflows em `.github/workflows`:
 
 ## Documentacao complementar
 
-- `docs/aws-s3-setup.md` -> setup de bucket/IAM/CORS para uploads
-- `docs/confirma-plantao-design-system.md` -> diretrizes de UI
-- `docs/publicacao-app-store-connect-confirma-plantao.md` -> guia de publicacao iOS/TestFlight
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) -> visao do monorepo, fluxo de confirmacao 1-click, pipeline de notificacoes, fluxo de pagamento
+- [`docs/aws-s3-setup.md`](docs/aws-s3-setup.md) -> setup de bucket/IAM/CORS para uploads
+- [`docs/confirma-plantao-design-system.md`](docs/confirma-plantao-design-system.md) -> diretrizes de UI
+- [`docs/publicacao-app-store-connect-confirma-plantao.md`](docs/publicacao-app-store-connect-confirma-plantao.md) -> guia de publicacao iOS/TestFlight
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) -> convencoes de branch/commit/PR
 
 ## Credenciais de acesso
 
@@ -342,3 +392,12 @@ Workflows em `.github/workflows`:
 - Push real requer `FIREBASE_SERVICE_ACCOUNT` valido.
 - Uploads S3 exigem credenciais AWS; sem elas, endpoints de upload nao funcionam.
 - O app mobile atual foi alinhado para paridade de UI/UX com o PWA via WebView.
+
+## Autor
+
+[Lucas Dickel Canova, MD](https://www.lucascanova.com.br) — cirurgiao e endoscopista, founder.
+CRM-RS 46.242 · RQE 39.549.
+
+## Licenca
+
+[MIT](./LICENSE) (c) 2024-2026 Lucas Dickel Canova.

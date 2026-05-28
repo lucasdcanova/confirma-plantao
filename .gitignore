@@ -9,9 +9,38 @@ build
 .next
 out
 .expo
+.expo-shared
 
-# Turbo
+# Turborepo (root + per workspace)
 .turbo
+apps/*/.turbo
+packages/*/.turbo
+api/.turbo
+
+# Next.js (per app, in case root patterns don't match nested workspaces)
+apps/*/.next
+apps/*/out
+apps/*/next-env.d.ts.bak
+
+# NestJS / TypeScript per workspace
+apps/*/dist
+apps/*/build
+api/dist
+packages/*/dist
+*.tsbuildinfo
+
+# Expo / React Native build artifacts
+*.aab
+*.apk
+*.ipa
+apps/mobile/.expo
+apps/mobile/.expo-shared
+apps/mobile/android/app/build
+apps/mobile/android/build
+apps/mobile/android/.gradle
+apps/mobile/ios/build
+apps/mobile/ios/Pods
+apps/mobile/ios/DerivedData
 
 # Env files
 .env
@@ -20,6 +49,8 @@ out
 .env.test.local
 .env.production.local
 .env.production
+**/.env
+**/.env.local
 
 # Secrets (Service Accounts, certificates, keys)
 .secrets/
