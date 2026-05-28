@@ -43,7 +43,18 @@
       "output": "static",
       "favicon": "./assets/brand/favicon.png"
     },
-    "plugins": [],
+    "plugins": [
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "compileSdkVersion": 35,
+            "targetSdkVersion": 35,
+            "buildToolsVersion": "35.0.0"
+          }
+        }
+      ]
+    ],
     "extra": {
       "pwaUrl": "https://plantaosync.onrender.com",
       "eas": {
