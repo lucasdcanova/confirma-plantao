@@ -30,7 +30,7 @@
         "backgroundColor": "#4ECDC4"
       },
       "package": "com.confirmaplantao.app",
-      "googleServicesFile": "./google-services.json",
+      "versionCode": 1,
       "permissions": [
         "android.permission.RECEIVE_BOOT_COMPLETED",
         "android.permission.VIBRATE",
