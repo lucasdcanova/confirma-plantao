@@ -1,4 +1,7 @@
 packages:
-  - "apps/*"
-  - "packages/*"
-  - "api"
+  - apps/*
+  - packages/*
+  - api
+
+patchedDependencies:
+  expo-modules-core@1.12.26: patches/expo-modules-core@1.12.26.patch
