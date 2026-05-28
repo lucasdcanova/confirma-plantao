@@ -364,14 +364,14 @@ pnpm asc:status -- --json
 Este repositorio contem mais de uma estrategia de deploy:
 
 - `server.js` + `render.yaml`: deploy unificado (Next + Nest) em um unico servico
-- GitHub Actions (`.github/workflows/deploy.yml`): deploy separado para API (Railway) e Web (Vercel)
+- Deploy automatico por hooks de plataforma (Render para o monolito, Railway para API isolada, Vercel para Web). GitHub Actions de deploy esta em backlog — quando entrar, ficara em `.github/workflows/deploy.yml`.
 
 Revise a estrategia ativa do seu ambiente antes de publicar mudancas.
 
 ## CI/CD
 
 Workflows em `.github/workflows`:
-- `ci.yml`: lint, type check, testes da API com Postgres/Redis e build
+- CI local: `pnpm -r lint`, `pnpm -r typecheck`, `pnpm --filter ./api test` (Postgres+Redis via `docker compose up -d`). Workflow GitHub Actions equivalente esta em backlog — quando entrar, ficara em `.github/workflows/ci.yml`.
 - `deploy.yml`: pipeline de deploy para `main`
 
 ## Documentacao complementar
