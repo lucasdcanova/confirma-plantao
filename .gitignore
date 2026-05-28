@@ -21,6 +21,13 @@ out
 .env.production.local
 .env.production
 
+# Secrets (Service Accounts, certificates, keys)
+.secrets/
+**/.secrets/
+*.p8
+google-services.json
+GoogleService-Info.plist
+
 # Logs
 *.log
 npm-debug.log*
